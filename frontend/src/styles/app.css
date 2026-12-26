@@ -214,3 +214,12 @@ input[type="checkbox"] { width: 20px; height: 20px; margin: var(--space-3xs) 0 0
   .print-report dd { margin: 0; overflow-wrap: anywhere; }
   .print-report footer { border-top: 1px solid #777; margin-top: 1em; }
 }
+
+/* Newly received steps enter gently so the latest check is easy to follow. */
+@media (prefers-reduced-motion: no-preference) {
+  .running .trail > li { animation: reveal-step 220ms ease-out both; }
+  @keyframes reveal-step {
+    from { opacity: .4; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
