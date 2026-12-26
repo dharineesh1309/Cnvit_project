@@ -1,63 +1,49 @@
-// Starter screen that proves the wiring works. Giri: replace it with the real design.
-import { useEffect, useRef, useState } from "react";
-import type { Case, StepEvent } from "../../contract/types";
-import { api, watchRun } from "./api";
+import { useEffect, useState } from "react";
+import { Beat } from "./Beat";
+import { CaseView } from "./CaseView";
+import { Cases } from "./Cases";
+import { Exam } from "./Exam";
+
+const TABS = [["", "Cases"], ["beat", "Try to beat it"], ["exam", "Results"]] as const;
+
+/** The address after "#/" is the screen, so refresh, back and shared links all work. */
+function useRoute() {
+  const read = () => window.location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+  const [route, setRoute] = useState(read);
+  useEffect(() => {
+    const change = () => {
+      setRoute(read());
+      window.scrollTo(0, 0);
+      document.querySelector<HTMLElement>("main")?.focus();
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  return route;
+}
 
 export function App() {
-  const [cases, setCases] = useState<Case[]>([]);
-  const [open, setOpen] = useState<Case | null>(null);
-  const [events, setEvents] = useState<StepEvent[]>([]);
-  const [error, setError] = useState("");
-  const stop = useRef<() => void>(() => {});
-
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
-  useEffect(() => {
-    api.cases().then(setCases, fail);
-    return () => stop.current();
-  }, []);
-
-  async function investigate(c: Case) {
-    stop.current();
-    setEvents([]);
-    setError("");
-    setOpen(c);
-    try {
-      const { run_id } = await api.investigate(c.case_id);
-      stop.current = watchRun(
-        run_id,
-        (e) => {
-          setEvents((all) => [...all, e]);
-          if (e.case) setOpen(e.case);
-        },
-        () => setError("Lost the connection to the investigation."),
-      );
-    } catch (e) {
-      fail(e);
-    }
-  }
-
+  const [screen, id] = useRoute();
+  const tab = screen === "case" ? "" : screen;
   return (
-    <main>
-      <h1>TwoKeys</h1>
-      <p>Two logins approved this payment. Was it really two people?</p>
-      {error && <p role="alert">{error}</p>}
-      <ul>
-        {cases.map((c) => (
-          <li key={c.case_id}>
-            {c.title} <button onClick={() => investigate(c)}>Investigate</button>
-          </li>
-        ))}
-      </ul>
-      <ol aria-live="polite">
-        {events.map((e) => (
-          <li key={e.seq}>
-            {e.source === "recorded" && "[recorded] "}
-            {e.type}: {e.tool} {e.text || e.rule?.reason}
-            <ul>{e.records.map((r) => <li key={r.ref}>{r.summary}</li>)}</ul>
-          </li>
-        ))}
-      </ol>
-      {open?.verdict && <h2>{open.verdict}</h2>}
-    </main>
+    <>
+      <header className="bar">
+        <div className="container bar-in">
+          <a className="mark" href="#/" aria-label="TwoKeys home">TwoKeys</a>
+          <nav aria-label="Main">
+            {TABS.map(([to, label]) => (
+              <a key={to} href={`#/${to}`} aria-current={tab === to ? "page" : undefined}>{label}</a>
+            ))}
+          </nav>
+          <p className="fine bar-note">All people and payments are made up</p>
+        </div>
+      </header>
+      <main className="container" tabIndex={-1}>
+        {screen === "case" && id ? <CaseView key={id} id={id} />
+          : screen === "beat" ? <Beat />
+          : screen === "exam" ? <Exam />
+          : <Cases />}
+      </main>
+    </>
   );
 }
