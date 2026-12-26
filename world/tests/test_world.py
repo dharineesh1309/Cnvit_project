@@ -64,3 +64,55 @@ def test_seed_has_three_distinct_stories_and_company_scale():
     innocent = investigate("P-03", sandbox_id=w.sandbox_id, mode="rules_only")
     assert innocent.verdict == "CLEARED"
     assert next(r for r in innocent.rules if r.rule_id == "R1_SAME_PERSON").status == "NOT_FIRED"
+
+
+def test_remaining_moves_write_joinable_traces_and_reject_impossible_moves():
+    w = open_world("t" + uuid.uuid4().hex)
+    def move(kind, **extra):
+        return w.apply_fraud_step(FraudStep(kind=kind, person_id="E-01", as_account="ravi.k",
+                                            device_id="LT-07", **extra))
+    assert not move("APPROVE_PAYMENT", payment_id="P-03").ok
+    assert not move("CHANGE_VENDOR_BANK", vendor_id="V-99").ok
+    assert move("CHANGE_VENDOR_BANK", vendor_id="V-04").ok
+    change = w.lookup("get_vendor_changes", {"vendor_id": "V-04"}).records
+    assert len(change) == 1 and change[0].data["account_id"] == "ravi.k"
+    assert change[0].data["verified"] is False
+    assert move("SEND_MESSAGE", text="Please review this invoice").ok
+    messages = w.lookup("search_messages", {"query": "invoice", "employee_id": "E-01"}).records
+    assert any(r.data["text"] == "Please review this invoice" for r in messages)
+    assert all("person_id" not in r.data for r in change + messages)
+    assert w.apply_action("LOCK_ACCOUNT", "ravi.k", "approved test").ok
+    assert not move("CREATE_PAYMENT", vendor_id="V-04", amount=100).ok
+
+
+def test_alert_delivery_is_real_once_and_never_exposes_webhook(monkeypatch):
+    w = open_world("t" + uuid.uuid4().hex)
+    calls = []
+    class Response:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+    def send(request, timeout):
+        calls.append((request.full_url, timeout, request.data))
+        return Response()
+    monkeypatch.setenv("SLACK_WEBHOOK_URL", "https://secret.example/hook")
+    monkeypatch.setattr("world.urllib.request.urlopen", send)
+    first = w.apply_action("SEND_ALERT", "C-P-01", "Payment needs review")
+    second = w.apply_action("SEND_ALERT", "C-P-01", "Payment needs review")
+    assert first.ok and not first.simulated
+    assert second.ok and not second.simulated
+    assert len(calls) == 1 and calls[0][1] == 3
+    assert "secret.example" not in first.detail + second.detail
+
+
+def test_failed_alert_can_retry_without_leaking_webhook(monkeypatch):
+    w = open_world("t" + uuid.uuid4().hex)
+    monkeypatch.setenv("SLACK_WEBHOOK_URL", "https://secret.example/hook")
+    def fail(*args, **kwargs):
+        raise OSError("https://secret.example/hook failed")
+    monkeypatch.setattr("world.urllib.request.urlopen", fail)
+    result = w.apply_action("SEND_ALERT", "C-P-01", "Needs review")
+    assert not result.ok and "secret.example" not in result.detail
+    monkeypatch.delenv("SLACK_WEBHOOK_URL")
+    retry = w.apply_action("SEND_ALERT", "C-P-01", "Needs review")
+    assert retry.ok and retry.simulated
