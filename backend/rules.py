@@ -11,9 +11,10 @@ from datetime import timedelta
 from typing import Iterable
 
 from backend.facts import Facts, day, when
-from contract.models import RuleResult, Verdict
+from contract.models import EvidenceRecord, RuleResult, Verdict
 
 BANK_CHANGE_WINDOW = timedelta(hours=72)
+SPLIT_WINDOW = timedelta(hours=72)
 
 # Plain wording is caught here. The LLM can add messages these patterns miss (Facts.shared_login), never remove one.
 _LOGIN = r"(?:log[\s-]?in|password|passcode|pass|credentials?|user\s?id|otp|pin)"
@@ -29,6 +30,14 @@ def shares_login(text: str) -> bool:
 
 def _r(rule_id, status, reason, refs: Iterable[str]) -> RuleResult:
     return RuleResult(rule_id=rule_id, status=status, reason=reason, refs=list(dict.fromkeys(refs)))
+
+
+def on_makers_device(f: Facts) -> list[EvidenceRecord]:
+    """The approver account's logins, in the hours before the approval, on a device the maker was using or owns."""
+    p, maker = f.payment, f.owner(f.payment.created_by_account)[0]
+    s = f.session(p.created_by_account, when(p.created_at))
+    return [r for r in f.sessions(p.approved_by_account, when(p.approved_at)) if (d := r.data.get("device_id"))
+            and (s and d == s.data.get("device_id") or maker and f.find("get_device", device_id=d, employee_id=maker))]
 
 
 def same_person(f: Facts) -> RuleResult:
@@ -59,10 +68,12 @@ def same_person(f: Facts) -> RuleResult:
     if not device or not s_make.data.get("device_id"):
         return _r(rid, "UNKNOWN", "A login has no device recorded, so the two sessions can't be compared.", base)
 
-    makers_own = f.find("get_device", device_id=device, employee_id=maker)
-    shared = device == s_make.data["device_id"] or bool(makers_own)
-    base += [r.ref for r in makers_own]
+    makers = on_makers_device(f)
+    shared = s_appr in makers
+    base += [r.ref for r in f.find("get_device", device_id=device, employee_id=maker)]
     a_name, m_name, today = f.name(approver), f.name(maker), day(approved)
+    others = [r for r in f.sessions(p.approved_by_account, approved) if r.data.get("device_id") not in (None, device)]
+    tied = [r for r in others if when(r.data["at"]) == when(s_appr.data["at"])]
 
     leave = [r.ref for r in f.find("get_leave", employee_id=approver)
              if str(r.data.get("start", "9"))[:10] <= today <= str(r.data.get("end", ""))[:10]]
@@ -85,6 +96,9 @@ def same_person(f: Facts) -> RuleResult:
         if present:
             return _r(rid, "NOT_FIRED", f"{where}, but {a_name} had entered the office before approving, and nothing "
                                         "suggests a borrowed login. Sharing a device is not a violation.", base + present)
+        if tied and not present:
+            return _r(rid, "UNKNOWN", f"{p.approved_by_account} logged in on {device} and {tied[0].data['device_id']} at the same "
+                                      "moment, so we can't tell which login approved this.", base + away + [r.ref for r in tied])
         if away and not no_door:                          # settle presence first, so the answer never flips later
             return _r(rid, "UNKNOWN", f"{where}. Door records still need checking.", base + away)
         if away:
@@ -101,6 +115,10 @@ def same_person(f: Facts) -> RuleResult:
             return _r(rid, "FIRED", f"{where}, and there is no record of {a_name} entering the office that day.", base + door_refs)
         return _r(rid, "UNKNOWN", f"{where}. We still need to know whether {a_name} was there.", base)
 
+    if makers and (leave or gave or not present):         # a later login elsewhere must not hide this one
+        return _r(rid, "UNKNOWN", f"{p.approved_by_account} was also used on {makers[0].data['device_id']}, {m_name}'s device, in the "
+                                  f"hours before the approval, and the records don't settle whether that was {a_name}.",
+                  base + [r.ref for r in makers] + leave + gave + door_refs)
     if gave and not present:
         return _r(rid, "UNKNOWN", f"The devices differ, but {a_name} had shared a login with {m_name}.", base + gave + leave)
     if leave and not f.looked("search_messages"):
@@ -140,20 +158,34 @@ def leaver_access(f: Facts) -> RuleResult:
 
 
 def senior_approval(f: Facts) -> RuleResult:
-    """Did someone senior enough approve this amount?"""
+    """Did someone senior enough approve this amount? Also asks it of the total, in case one payment was split up."""
+    p = f.payment
+    alone = _approval(f, p.amount)
+    if alone.status != "NOT_FIRED" or not f.batch:
+        return alone
+    total = _approval(f, p.amount + sum(x.amount for x in f.batch))
+    if total.status != "FIRED":
+        return alone
+    return _r(alone.rule_id, "UNKNOWN",                   # separate invoices look the same, so a person decides
+              f"{p.created_by_account} made {len(f.batch) + 1} payments to {p.vendor_name} within days. Together, {total.reason} "
+              "They may be separate invoices, or one payment split to stay under the limit.",
+              [*total.refs, *(f"payment:{x.payment_id}" for x in f.batch)])
+
+
+def _approval(f: Facts, amount: int) -> RuleResult:
     rid, p = "R3_NO_SENIOR_APPROVAL", f.payment
     tiers = sorted((r for r in f.find("get_approval_policy")
                     if isinstance(r.data.get("limit"), (int, float)) and r.data.get("role")), key=lambda r: r.data["limit"])
     if not tiers:
         return _r(rid, "UNKNOWN", "The approval limits are not available.", [f.payment_ref, *f.absent_ref("get_approval_policy")])
-    over = [r for r in tiers if p.amount > r.data["limit"]]
+    over = [r for r in tiers if amount > r.data["limit"]]
     if not over:
-        return _r(rid, "NOT_FIRED", f"INR {p.amount:,} is within the limit that needs no senior approval.", [f.payment_ref, tiers[0].ref])
+        return _r(rid, "NOT_FIRED", f"INR {amount:,} is within the limit that needs no senior approval.", [f.payment_ref, tiers[0].ref])
     need, refs = over[-1], [f.payment_ref, over[-1].ref]
     if not p.approved_by_account:
         if p.status == "PENDING":
             return _r(rid, "NOT_FIRED", f"Still waiting for approval by a {need.data['role']}.", refs)
-        return _r(rid, "FIRED", f"INR {p.amount:,} went ahead with no approval in the system. It needs a {need.data['role']}.", refs)
+        return _r(rid, "FIRED", f"INR {amount:,} went ahead with no approval in the system. It needs a {need.data['role']}.", refs)
     owner, oref = f.owner(p.approved_by_account)
     emp = f.employee(owner)
     role = str((emp and emp.data.get("role")) or "")
@@ -162,8 +194,8 @@ def senior_approval(f: Facts) -> RuleResult:
     refs += [*oref, emp.ref]
     allowed = {str(r.data["role"]).strip().casefold() for r in tiers if r.data["limit"] >= need.data["limit"]}
     if role.strip().casefold() in allowed:
-        return _r(rid, "NOT_FIRED", f"{f.name(owner)} is a {role}, senior enough for INR {p.amount:,}.", refs)
-    return _r(rid, "FIRED", f"INR {p.amount:,} needs a {need.data['role']}, but {f.name(owner)} is a {role}.", refs)
+        return _r(rid, "NOT_FIRED", f"{f.name(owner)} is a {role}, senior enough for INR {amount:,}.", refs)
+    return _r(rid, "FIRED", f"INR {amount:,} needs a {need.data['role']}, but {f.name(owner)} is a {role}.", refs)
 
 
 def bank_change(f: Facts) -> RuleResult:

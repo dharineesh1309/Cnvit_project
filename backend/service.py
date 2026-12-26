@@ -12,7 +12,7 @@ from backend import agent, rules
 from backend.facts import Facts, key, when
 from backend.llm import Brain, LLMError
 from backend.plan import OPENING, next_lookup
-from contract.models import (Case, Graph, GraphEdge, GraphNode, ProposedAction, RuleResult, StepEvent,
+from contract.models import (Case, Graph, GraphEdge, GraphNode, Payment, ProposedAction, RuleResult, StepEvent,
                              ToolResult, Verdict)
 from world import open_world
 
@@ -44,11 +44,19 @@ def safe_lookup(world, tool: str, args: dict) -> ToolResult:
         return ToolResult(ok=False, tool=tool, error=f"system error ({type(e).__name__})")
 
 
+def start_facts(world, p: Payment) -> Facts:
+    """The payment, plus others by the same maker to the same supplier around the same time.
+    ponytail: same maker account only. Splitting across two makers needs a supplier-wide view."""
+    near = lambda x: (a := when(x.created_at)) and (b := when(p.created_at)) and abs(a - b) <= rules.SPLIT_WINDOW  # noqa: E731
+    return Facts(p, [x for x in world.list_payments() if x.payment_id != p.payment_id and x.vendor_id == p.vendor_id
+                     and x.created_by_account == p.created_by_account and near(x)])
+
+
 def triage(payment_id: str) -> Optional[Case]:
     """Should this payment raise an alert? Uses only what a payment check would normally see: no leave, door or messages.
     Returns an open case carrying the suspicions, or None."""
     world, case = open_world(), open_case(payment_id)
-    f, skip = Facts(case.payment), set()
+    f, skip = start_facts(world, case.payment), set()
     for _ in range(MAX_CHECKS):
         step = next_lookup(f, skip)
         if step is None:
@@ -61,10 +69,7 @@ def triage(payment_id: str) -> Optional[Case]:
     alerts = [r for r in rules.evaluate(f) if r.status != "NOT_FIRED"]
     if p.approved_by_account:
         made, okd = f.session(p.created_by_account, when(p.created_at)), f.session(p.approved_by_account, when(p.approved_at))
-        device = okd and okd.data.get("device_id")
-        apart = made and device and device != made.data.get("device_id") \
-            and not f.find("get_device", device_id=device, employee_id=f.owner(p.created_by_account)[0])
-        if apart:                                 # two devices: "leave not checked yet" is not a reason for an alert
+        if made and okd and okd.data.get("device_id") and not rules.on_makers_device(f):                                 # two devices: "leave not checked yet" is not a reason for an alert
             alerts = [r for r in alerts if r.rule_id != "R1_SAME_PERSON" or r.status == "FIRED"]
     return case.model_copy(update={"rules": alerts, "evidence": list(f.evidence.values())}) if alerts else None
 
@@ -95,9 +100,14 @@ def build_graph(f: Facts, results: list[RuleResult]) -> Graph:
         if owner:
             emp = f.employee(owner)
             edge(node("PERSON", owner, f.name(owner), bool(emp and emp.ref in hot)), acc, "owns", *oref)
-        s = f.session(account, when(at))
-        if s and s.data.get("device_id"):
-            edge(node("DEVICE", s.data["device_id"], str(s.data["device_id"]), s.ref in hot), acc, "logged in", s.ref)
+        latest = {s.data["device_id"]: s for s in reversed(f.sessions(account, when(at))) if s.data.get("device_id")}
+        for device, s in latest.items():
+            edge(node("DEVICE", device, str(device), s.ref in hot), acc, "logged in", s.ref)
+    for x in f.batch:
+        ref = f"payment:{x.payment_id}"
+        other = node("PAYMENT", x.payment_id, f"INR {x.amount:,}")
+        edge(other, vendor, "pays", ref)
+        edge(node("ACCOUNT", x.created_by_account, x.created_by_account), other, "created", ref)
     for r in f.find("get_device"):
         dev, person = f"device:{r.data.get('device_id')}", f"person:{r.data.get('employee_id')}"
         if dev in nodes and person in nodes:
@@ -113,8 +123,9 @@ def propose(f: Facts, results: list[RuleResult], verdict: Verdict, case_id: str)
     if verdict == "CLEARED":
         return []
     p, todo = f.payment, []
-    if p.status in ("PENDING", "APPROVED"):
-        todo.append(("HOLD_PAYMENT", p.payment_id, "Stop the money until someone has checked."))
+    if p.status != "PAID":                        # offered again if already held: the demo is shared, and holding twice is harmless
+        todo.append(("HOLD_PAYMENT", p.payment_id, "Keep the money on hold until someone has checked." if p.status == "HELD"
+                     else "Stop the money until someone has checked."))
     fired = {r.rule_id: r for r in results if r.status == "FIRED"}
     if "R1_SAME_PERSON" in fired and p.approved_by_account and p.approved_by_account != p.created_by_account:
         todo.append(("LOCK_ACCOUNT", p.approved_by_account, "This login appears to have been used by someone else."))
@@ -151,7 +162,7 @@ def run_events(payment_id: str, sandbox_id: str | None = None, mode: Mode = "age
     """The whole investigation, one event at a time. Always ends in `done`, whatever breaks.
     notice: something the viewer should know first, such as why there is no AI this time."""
     world, case = open_world(sandbox_id), open_case(payment_id, sandbox_id)
-    f, failed, notes = Facts(case.payment), set(), []
+    f, failed, notes = start_facts(world, case.payment), set(), []
     brain = brain or Brain([] if mode == "rules_only" else None)
     seq, graph, shown_rules, source = 0, None, {}, "live" if brain.providers else "recorded"
 

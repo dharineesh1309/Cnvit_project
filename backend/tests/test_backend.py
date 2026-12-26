@@ -2,7 +2,7 @@ import pytest
 
 from backend import service
 from backend.facts import Facts
-from contract.models import ToolResult
+from contract.models import EvidenceRecord, ToolResult
 
 
 def test_unknown_payment(world):
@@ -51,3 +51,32 @@ def test_found_nothing_is_citable_but_a_failure_is_not(world):
     assert not f.looked("get_door_access", employee_id="E-02")
     assert f.add("get_door_access", args, ToolResult(ok=True, tool="get_door_access"))[0].ref in f.evidence
     assert f.looked("get_door_access", employee_id="E-02")
+
+
+def test_only_the_same_makers_nearby_payments_to_that_supplier_count_as_one(world):
+    p = world.payments["P-01"]
+    for pid, change in {"P-02": {}, "P-03": {"created_by_account": "meena.i"}, "P-04": {"vendor_id": "V-02"},
+                        "P-05": {"created_at": "2026-12-25T10:12:00+05:30"}}.items():
+        world.payments[pid] = p.model_copy(update={"payment_id": pid, **change})
+    assert [x.payment_id for x in service.start_facts(world, p).batch] == ["P-02"]
+    case = service.investigate("P-01", mode="rules_only")
+    assert {"payment:P-02"} < {n.id for n in case.graph.nodes} and "payment:P-02" in {e.ref for e in case.evidence}
+
+
+def test_a_held_payment_can_be_held_again_by_the_next_visitor(world):
+    world.payments["P-01"].status = "HELD"
+    assert "HOLD_PAYMENT" in [a.kind for a in service.investigate("P-01", mode="rules_only").actions]
+
+
+def test_a_hidden_login_still_raises_an_alert(world, monkeypatch):
+    late = EvidenceRecord(ref="login:L-03", system="LOGIN", summary="x", data={
+        "account_id": "meena.i", "device_id": "LT-09", "at": "2026-12-21T10:23:00+05:30"})
+    real = world.lookup
+
+    def lookup(tool, args):
+        res = real(tool, args)
+        if tool == "get_logins" and args["account_id"] == "meena.i":
+            res.records.append(late)
+        return res
+    monkeypatch.setattr(world, "lookup", lookup)
+    assert "R1_SAME_PERSON" in [r.rule_id for r in service.triage("P-01").rules]

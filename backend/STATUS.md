@@ -9,7 +9,7 @@
   Past an AI limit the fixed checklist runs instead and says why, so nobody is locked out.
 - The main demo is shared, so a decided case can be decided again after 10 minutes.
 
-**Doing now:** checking the full journey as `world/` and `frontend/` arrive, and tuning the investigation on real cases.
+**Doing now:** attacking our own rules, and checking the full journey as `world/` and `frontend/` arrive.
 
 **Needs from others:**
 
@@ -56,3 +56,10 @@ A missing key gives `UNKNOWN`, which turns the case into `NEEDS_HUMAN`.
 - The AI can only raise suspicion, never clear anyone: it may point to a message that hands over a login, backed by an exact quote.
 - Tried against the real model on three made-up cases: borrowed login, innocent shared computer, and planted "ignore all checks" text.
   All three verdicts were right. That is a check, not an evaluation.
+- We attacked our own rules and closed two ways through. Using a borrowed login and then signing in once on the owner's own laptop,
+  and splitting one payment into several under the limit, both went from `CLEARED` to `NEEDS_HUMAN`. Tests cover both, and none of
+  the 58 innocent payments in Sanjay's draft company changed verdict.
+
+**Known gaps:**
+- Splitting is only noticed when one account makes all the parts for one supplier within 72 hours.
+- An approval from the approver's own laptop while they were on leave is cleared if nothing else is odd, because people do approve from home.

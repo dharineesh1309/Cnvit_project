@@ -26,7 +26,7 @@ def _wanted(f: Facts) -> Iterator[tuple[str, dict[str, Any]]]:
             yield "get_employee", {"employee_id": owner}
     approver = f.owner(p.approved_by_account)[0]
     if approver and approved:
-        if s := f.session(p.approved_by_account, approved):
+        for s in f.sessions(p.approved_by_account, approved):       # all of them: the latest may be there to hide another
             if s.data.get("device_id"):
                 yield "get_device", {"device_id": s.data["device_id"]}
         yield "get_leave", {"employee_id": approver, "date": day(approved)}
