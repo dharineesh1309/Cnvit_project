@@ -48,3 +48,19 @@ def test_bad_lookup_and_sandbox_arguments_are_rejected():
         pass
     else:
         assert False, "path-like sandbox ID accepted"
+
+
+def test_seed_has_three_distinct_stories_and_company_scale():
+    w = open_world("t" + uuid.uuid4().hex)
+    options = w.sandbox_options()
+    assert len(options.people) == 25
+    assert len(options.accounts) == 30
+    assert len(options.devices) == 25
+    assert len(options.vendors) == 12
+    assert len(w.list_payments()) == 60
+    ghost = investigate("P-02", sandbox_id=w.sandbox_id, mode="rules_only")
+    assert ghost.verdict == "VIOLATION"
+    assert next(r for r in ghost.rules if r.rule_id == "R2_LEAVER_ACCESS").status == "FIRED"
+    innocent = investigate("P-03", sandbox_id=w.sandbox_id, mode="rules_only")
+    assert innocent.verdict == "CLEARED"
+    assert next(r for r in innocent.rules if r.rule_id == "R1_SAME_PERSON").status == "NOT_FIRED"

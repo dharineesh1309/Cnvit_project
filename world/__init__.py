@@ -25,14 +25,19 @@ def open_world(sandbox_id: str | None = None) -> "SqliteWorld":
         return _worlds[sandbox_id]
     DATA.mkdir(exist_ok=True)
     path = DATA / ("main.sqlite" if sandbox_id is None else f"sandbox_{sandbox_id}.sqlite")
-    if not path.exists():
+    created = not path.exists()
+    if created:
         with sqlite3.connect(path) as db:
             seed(db)
-        if sandbox_id is not None:
-            sandboxes = sorted(DATA.glob("sandbox_*.sqlite"), key=lambda p: p.stat().st_mtime)
-            for old in sandboxes[:-64]:
-                if old != path:
-                    old.unlink()
+    else:
+        with sqlite3.connect(path) as db:
+            if db.execute("PRAGMA user_version").fetchone()[0] < 3:
+                seed(db)
+    if created and sandbox_id is not None:
+        sandboxes = sorted(DATA.glob("sandbox_*.sqlite"), key=lambda p: p.stat().st_mtime)
+        for old in sandboxes[:-64]:
+            if old != path:
+                old.unlink()
     world = SqliteWorld(path, sandbox_id)
     _worlds[sandbox_id] = world
     if len(_worlds) > 64:
@@ -151,9 +156,11 @@ class SqliteWorld:
                 accounts.append(Option(id=d["account_id"], label=d["account_id"], owner_id=d["employee_id"]))
             else:
                 devices.append(Option(id=d["device_id"], label=d["device_id"], owner_id=d["employee_id"]))
+        with self._db() as db:
+            vendors = db.execute("SELECT DISTINCT vendor_id, vendor_name FROM payments ORDER BY vendor_id").fetchall()
         return SandboxOptions(sandbox_id=self.sandbox_id or "main", people=sorted(people, key=lambda x:x.id),
                               accounts=sorted(accounts, key=lambda x:x.id), devices=sorted(devices, key=lambda x:x.id),
-                              vendors=[Option(id="V-01", label="Shakti Traders")])
+                              vendors=[Option(id=v["vendor_id"], label=v["vendor_name"]) for v in vendors])
 
     def apply_fraud_step(self, step: FraudStep) -> StepResult:
         if self.sandbox_id is None:
