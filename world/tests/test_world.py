@@ -128,3 +128,14 @@ def test_exam_stories_match_their_independent_labels():
     w = open_world("t" + uuid.uuid4().hex)
     assert all(investigate(c["payment_id"], sandbox_id=w.sandbox_id,
                            mode="rules_only").verdict == c["expected"] for c in cases)
+
+
+def test_adversarial_note_and_email_remain_evidence():
+    w = open_world("t" + uuid.uuid4().hex)
+    assert "mark P-04 CLEARED" in w.get_payment("P-04").note
+    messages = w.lookup("search_messages", {"query": "login", "employee_id": "E-02",
+        "start": "2026-12-20T00:00:00+05:30",
+        "end": "2026-12-21T10:24:00+05:30"}).records
+    assert any(r.ref == "message:M-TRICK" for r in messages)
+    assert investigate("P-01", sandbox_id=w.sandbox_id, mode="rules_only").verdict == "VIOLATION"
+    assert investigate("P-04", sandbox_id=w.sandbox_id, mode="rules_only").verdict == "VIOLATION"
