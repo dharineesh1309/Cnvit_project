@@ -9,7 +9,8 @@ from typing import Any, Iterator, Optional
 
 from backend.facts import Facts, day, key, when
 
-MESSAGE_WORDS = "login password credentials id otp"
+# People rarely write "login" when they hand one over, least of all in Hinglish or Tamil: "mera khula hai, tu hi approve kar dena".
+MESSAGE_WORDS = "login password credentials id otp pin account approve system laptop"      # the search uses at most 10
 
 
 def _wanted(f: Facts) -> Iterator[tuple[str, dict[str, Any]]]:
