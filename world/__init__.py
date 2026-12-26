@@ -5,8 +5,10 @@ import json
 import os
 import re
 import sqlite3
+import threading
 import urllib.request
-from datetime import datetime
+from contextlib import closing, contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -17,32 +19,43 @@ from world.seed import seed
 
 DATA = Path(__file__).parent / "_data"
 SANDBOX_ID = re.compile(r"[A-Za-z0-9_-]{1,48}\Z")
+IST = timezone(timedelta(hours=5, minutes=30))
+MAX_SANDBOXES = 250
 _worlds: dict[str | None, "SqliteWorld"] = {}
+_open_lock = threading.RLock()
 
 
 def open_world(sandbox_id: str | None = None) -> "SqliteWorld":
     if sandbox_id is not None and not SANDBOX_ID.fullmatch(sandbox_id):
         raise ValueError("sandbox_id must be 1-48 letters, digits, underscores or hyphens")
+    with _open_lock:
+        return _open_world_locked(sandbox_id)
+
+
+def _open_world_locked(sandbox_id: str | None) -> "SqliteWorld":
     if sandbox_id in _worlds:
         return _worlds[sandbox_id]
     DATA.mkdir(exist_ok=True)
     path = DATA / ("main.sqlite" if sandbox_id is None else f"sandbox_{sandbox_id}.sqlite")
     created = not path.exists()
     if created:
-        with sqlite3.connect(path) as db:
-            seed(db)
-    else:
-        with sqlite3.connect(path) as db:
-            if db.execute("PRAGMA user_version").fetchone()[0] < 7:
+        with closing(sqlite3.connect(path)) as db:
+            with db:
                 seed(db)
+    else:
+        with closing(sqlite3.connect(path)) as db:
+            with db:
+                if db.execute("PRAGMA user_version").fetchone()[0] < 10:
+                    seed(db)
     if created and sandbox_id is not None:
         sandboxes = sorted(DATA.glob("sandbox_*.sqlite"), key=lambda p: p.stat().st_mtime)
-        for old in sandboxes[:-64]:
+        for old in sandboxes[:-MAX_SANDBOXES]:
             if old != path:
                 old.unlink()
+                _worlds.pop(old.stem.removeprefix("sandbox_"), None)
     world = SqliteWorld(path, sandbox_id)
     _worlds[sandbox_id] = world
-    if len(_worlds) > 64:
+    if sum(key is not None for key in _worlds) > MAX_SANDBOXES:
         for key in list(_worlds):
             if key is not None and key != sandbox_id:
                 del _worlds[key]
@@ -54,10 +67,15 @@ class SqliteWorld:
     def __init__(self, path: Path, sandbox_id: str | None):
         self.path, self.sandbox_id = path, sandbox_id
 
+    @contextmanager
     def _db(self):
         db = sqlite3.connect(self.path, timeout=5)
         db.row_factory = sqlite3.Row
-        return db
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def list_payments(self) -> list[Payment]:
         with self._db() as db:
@@ -79,6 +97,7 @@ class SqliteWorld:
             return ToolResult(ok=False, tool=tool, error=f"Missing {sorted(missing)}; unknown {sorted(extra)}")
         if any(not isinstance(v, str) or not v.strip() or len(v) > 200 for v in args.values()):
             return ToolResult(ok=False, tool=tool, error="Arguments must be nonempty strings of at most 200 characters")
+        args = dict(args)
         for name in ("date", "start", "end"):
             if name in args:
                 try:
@@ -87,6 +106,8 @@ class SqliteWorld:
                         raise ValueError
                     if name == "date" and (len(args[name]) != 10 or "T" in args[name]):
                         raise ValueError
+                    if name != "date":
+                        args[name] = t.astimezone(IST).isoformat()
                 except ValueError:
                     return ToolResult(ok=False, tool=tool, error=f"{name} must be an ISO {'date' if name == 'date' else 'time with offset'}")
         if "start" in args and "end" in args and args["start"] > args["end"]:
@@ -188,13 +209,21 @@ class SqliteWorld:
     def apply_fraud_step(self, step: FraudStep) -> StepResult:
         if self.sandbox_id is None:
             return StepResult(ok=False, detail="Fraud steps require a private sandbox")
-        at = step.at or "2026-12-21T12:00:00+05:30"
+        requested_at = None
         try:
-            if datetime.fromisoformat(at).tzinfo is None:
-                raise ValueError
+            if step.at is not None:
+                requested_at = datetime.fromisoformat(step.at)
+                if requested_at.tzinfo is None:
+                    raise ValueError
+                requested_at = requested_at.astimezone(IST)
         except ValueError:
             return StepResult(ok=False, detail="at must be an ISO time with offset")
         with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            clock = datetime.fromisoformat(db.execute(
+                "SELECT at FROM sandbox_clock WHERE id=1").fetchone()[0]).astimezone(IST)
+            at_time = requested_at or clock
+            at = at_time.isoformat()
             account = db.execute("SELECT data FROM evidence WHERE tool='get_account' AND account_id=?",
                                  (step.as_account,)).fetchone()
             device = db.execute("SELECT 1 FROM evidence WHERE tool='get_device' AND device_id=?",
@@ -225,7 +254,7 @@ class SqliteWorld:
                 payment = db.execute("SELECT * FROM payments WHERE payment_id=?", (payment_id,)).fetchone()
                 if not payment or payment["status"] != "PENDING":
                     return StepResult(ok=False, detail="Payment does not exist or is no longer pending")
-                if at < payment["created_at"]:
+                if at_time < datetime.fromisoformat(payment["created_at"]).astimezone(IST):
                     return StepResult(ok=False, detail="Approval cannot predate creation")
                 db.execute("UPDATE payments SET approved_by_account=?, approved_at=?, status='APPROVED' WHERE payment_id=?",
                            (step.as_account, at, payment_id))
@@ -267,6 +296,8 @@ class SqliteWorld:
                 [*device_data["recent_accounts"], step.as_account]))
             db.execute("UPDATE evidence SET data=? WHERE tool='get_device' AND device_id=?",
                        (json.dumps(device_data), step.device_id))
+            db.execute("UPDATE sandbox_clock SET at=? WHERE id=1",
+                       ((max(clock, at_time) + timedelta(minutes=5)).isoformat(),))
         return StepResult(ok=True, detail=f"{step.kind} recorded", payment_id=payment_id)
 
     def access_risks(self) -> list[AccessRisk]:

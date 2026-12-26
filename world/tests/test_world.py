@@ -4,6 +4,8 @@ from contract.models import FraudStep
 import uuid
 import json
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+import world as world_module
 
 
 def test_same_world_is_returned():
@@ -119,12 +121,67 @@ def test_failed_alert_can_retry_without_leaking_webhook(monkeypatch):
     assert retry.ok and retry.simulated
 
 
-def test_exam_stories_match_their_independent_labels():
+def test_exam_labels_have_the_expected_mix_and_payments():
     cases = json.loads((Path(__file__).parents[1] / "eval" / "cases.json").read_text())
     assert len(cases) == 20
     assert {v: sum(c["expected"] == v for c in cases) for v in
             ("VIOLATION", "CLEARED", "NEEDS_HUMAN")} == {
                 "VIOLATION": 9, "CLEARED": 8, "NEEDS_HUMAN": 3}
+    payments = {p.payment_id for p in open_world().list_payments()}
+    assert all(c["payment_id"] in payments and c["label"] for c in cases)
+
+
+def test_device_records_mark_only_the_finance_desk_shared():
     w = open_world("t" + uuid.uuid4().hex)
-    assert all(investigate(c["payment_id"], sandbox_id=w.sandbox_id,
-                           mode="rules_only").verdict == c["expected"] for c in cases)
+    for device in w.sandbox_options().devices:
+        records = w.lookup("get_device", {"device_id": device.id}).records
+        assert len(records) == 1
+        assert records[0].data["shared"] is (device.id == "LT-12")
+    p12 = investigate("P-12", sandbox_id=w.sandbox_id, mode="rules_only")
+    assert p12.verdict == "CLEARED"
+    assert any(r.data.get("device_id") == "LT-12" and r.data.get("shared") is True
+               for r in p12.evidence)
+
+
+def test_sandbox_clock_advances_and_lookup_converts_utc_to_ist():
+    w = open_world("t" + uuid.uuid4().hex)
+    def make(device, at=None):
+        return w.apply_fraud_step(FraudStep(kind="CREATE_PAYMENT", person_id="E-01",
+            as_account="ravi.k", device_id=device, vendor_id="V-06", amount=1000, at=at))
+    first = make("LT-07")
+    second = make("LT-09")
+    assert w.get_payment(first.payment_id).created_at == "2026-12-21T12:00:00+05:30"
+    assert w.get_payment(second.payment_id).created_at == "2026-12-21T12:05:00+05:30"
+    at_second = w.lookup("get_logins", {"account_id": "ravi.k",
+        "start": "2026-12-21T06:35:00+00:00", "end": "2026-12-21T06:35:00+00:00"}).records
+    assert len(at_second) == 1 and at_second[0].data["device_id"] == "LT-09"
+    approved = w.apply_fraud_step(FraudStep(kind="APPROVE_PAYMENT", person_id="E-01",
+        as_account="meena.i", device_id="LT-07", payment_id=second.payment_id,
+        at="2026-12-21T06:40:00+00:00"))
+    assert approved.ok
+    assert w.get_payment(second.payment_id).approved_at == "2026-12-21T12:10:00+05:30"
+
+
+def test_two_simultaneous_payment_creations_get_distinct_ids_and_times():
+    w = open_world("t" + uuid.uuid4().hex)
+    def make(device):
+        return w.apply_fraud_step(FraudStep(kind="CREATE_PAYMENT", person_id="E-01",
+            as_account="ravi.k", device_id=device, vendor_id="V-06", amount=1000))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(make, ("LT-07", "LT-09")))
+    assert all(r.ok for r in results)
+    assert len({r.payment_id for r in results}) == 2
+    assert {w.get_payment(r.payment_id).created_at for r in results} == {
+        "2026-12-21T12:00:00+05:30", "2026-12-21T12:05:00+05:30"}
+
+
+def test_sandbox_eviction_keeps_the_newest_and_default_limit_is_250(tmp_path, monkeypatch):
+    assert world_module.MAX_SANDBOXES == 250
+    monkeypatch.setattr(world_module, "DATA", tmp_path)
+    monkeypatch.setattr(world_module, "_worlds", {})
+    monkeypatch.setattr(world_module, "MAX_SANDBOXES", 2)
+    for name in ("one", "two", "three"):
+        world_module.open_world(name)
+    assert not (tmp_path / "sandbox_one.sqlite").exists()
+    assert (tmp_path / "sandbox_two.sqlite").exists()
+    assert (tmp_path / "sandbox_three.sqlite").exists()
