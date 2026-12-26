@@ -1,4 +1,4 @@
-# Status: Sanjay (frontend/)
+# Status: Giri (frontend/)
 
 **Done:** Starter screen that lists cases and streams a run.
 

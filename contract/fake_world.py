@@ -1,6 +1,6 @@
 """A tiny stand-in company with one borrowed-login case, so nobody waits for anybody.
 
-Giri replaces it by changing world/__init__.py. Do not add features here.
+Sanjay replaces it by changing world/__init__.py. Do not add features here.
 """
 from __future__ import annotations
 

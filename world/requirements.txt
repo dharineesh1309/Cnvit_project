@@ -1,2 +1,2 @@
-# Giri: add world/ packages here, one per line. Standard library first.
+# Sanjay: add world/ packages here, one per line. Standard library first.
 pydantic>=2.8

@@ -34,8 +34,8 @@ As one app, the way it is deployed: `docker build -t twokeys .` then `docker run
 | Folder | What | Owner |
 |---|---|---|
 | `backend/` | Agent, rules, HTTP API | Dharineesh |
-| `world/` | Simulated company systems, evaluation | Giri |
-| `frontend/` | Screens | Sanjay |
+| `world/` | Simulated company systems, evaluation | Sanjay |
+| `frontend/` | Screens | Giri |
 | `contract/` | Shared data format and integration tests | everyone, through `shared/` PRs |
 
 Contributors and coding agents: start with [AGENTS.md](AGENTS.md).

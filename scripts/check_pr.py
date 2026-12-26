@@ -13,8 +13,8 @@ SHARED = ("contract/", "docs/", "scripts/", ".github/", "AGENTS.md", "CLAUDE.md"
           ".gitignore", ".gitattributes", ".env.example", "pytest.ini")
 LANES = {
     "dharineesh": ("backend/",),
-    "giri": ("world/",),
-    "sanjay": ("frontend/", "Dockerfile", ".dockerignore", "render.yaml"),
+    "sanjay": ("world/",),
+    "giri": ("frontend/", "Dockerfile", ".dockerignore", "render.yaml"),
     "shared": SHARED,
 }
 # hotfix/ may touch anything: only with the folder owner's OK (AGENTS.md section 6).

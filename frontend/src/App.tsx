@@ -1,4 +1,4 @@
-// Starter screen that proves the wiring works. Sanjay: replace it with the real design.
+// Starter screen that proves the wiring works. Giri: replace it with the real design.
 import { useEffect, useRef, useState } from "react";
 import type { Case, StepEvent } from "../../contract/types";
 import { api, watchRun } from "./api";
