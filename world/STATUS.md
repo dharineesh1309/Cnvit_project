@@ -13,4 +13,3 @@
 **Must work follow-on:** All four fraud moves now write login and system traces, reject unknown or locked accounts and missing rights, and never expose hidden actor identity. Approved alerts use Slack when configured, with a three-second timeout, generic errors, and one-time delivery; otherwise they are explicitly simulated. Checked with focused world tests.
 
 **Exam labels:** In progress: 20 story-labelled payments (9 violations covering all four rules, 8 innocent including suspicious lookalikes, 3 missing-evidence cases). Labels live only in eval/cases.json. Linked records were checked with a fresh sandbox and rules-only investigation; the labels were not changed to fit its verdicts.
-
