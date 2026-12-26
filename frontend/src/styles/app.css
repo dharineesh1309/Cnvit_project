@@ -193,3 +193,24 @@ input[type="checkbox"] { width: 20px; height: 20px; margin: var(--space-3xs) 0 0
 @media print {
   .bar, .row, .split > section:first-child, .panel form { display: none; }
 }
+
+/* The printed report contains the complete evidence and action results. */
+.print-report { display: none; }
+@media print {
+  :root { color-scheme: light; }
+  body { background: white; color: black; font: 11pt/1.4 sans-serif; }
+  .bar, .case-head, .answer, .split { display: none !important; }
+  main.container { max-width: none; padding: 0; }
+  .print-report { display: block; }
+  .print-report section { margin-block: 1.2em; }
+  .print-report h1, .print-report h2, .print-report h3 { color: black; font-family: sans-serif; max-width: none; }
+  .print-report h1 { font-size: 20pt; }
+  .print-report h2 { font-size: 15pt; }
+  .print-report h3 { font-size: 12pt; }
+  .print-report li { break-inside: avoid; margin-bottom: .6em; }
+  .print-report dl { margin: .3em 0; }
+  .print-report dl > div { display: flex; gap: .6em; }
+  .print-report dt { font-weight: bold; }
+  .print-report dd { margin: 0; overflow-wrap: anywhere; }
+  .print-report footer { border-top: 1px solid #777; margin-top: 1em; }
+}

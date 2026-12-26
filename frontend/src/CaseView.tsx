@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Case, EvidenceRecord, StepEvent } from "../../contract/types";
 import { api } from "./api";
 import { Keys } from "./Keys";
+import { CaseReport } from "./CaseReport";
 import { EvidenceMap } from "./Map";
 import {
   Cited, clock, date, message, money, people, Problem, Ref, RULE_STATUS, RULES, STATUS, SYSTEM, tone, VERDICT,
@@ -79,6 +80,7 @@ export function CaseView({ id }: { id: string }) {
           {fresh && <button type="button" className="btn btn--primary" onClick={start}>Investigate</button>}
           {run.running && <button type="button" className="btn" onClick={run.skip}>Skip ahead</button>}
           {done && <button type="button" className="btn" onClick={start}>Watch it again</button>}
+          {done && <button type="button" className="btn" onClick={() => window.print()}>Print case report</button>}
           <span className="fine" role="status">
             {run.running ? "The agent is checking the records" : done ? STATUS[loaded.status] : "Nobody has looked into this yet"}
           </span>
@@ -86,6 +88,7 @@ export function CaseView({ id }: { id: string }) {
         {run.error && <Problem text={run.error} retry={start} />}
       </section>
 
+      {done && <CaseReport c={done} />}
       {done && <Answer c={done} {...picking} />}
 
       <div className={`split${run.running ? " running" : ""}`}>
