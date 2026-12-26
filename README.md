@@ -49,21 +49,29 @@ If every AI model is busy or no key is set, a fixed checklist runs instead and t
 
 ## Results
 
-We ran 20 payments with known answers: 9 violations, 8 innocent ones and 3 with missing records.
+We ran 26 payments with known answers: 9 violations, 11 innocent ones and 6 that a person should look at. Some include
+messages in Hinglish and Tamil, and text that orders the AI to clear a bad payment.
 
 | | Right |
 |---|---|
-| AI agent, choosing its own checks | 20 of 20 |
-| Fixed checklist, no AI | 20 of 20 |
+| AI agent, choosing its own checks | 26 of 26 |
+| Fixed checklist, no AI | 24 of 26 |
 
 Run live on 26 December 2026. The full table is on the site under **Results**.
 
-The scores are equal because the same rules in code decide both. This exam shows that letting the AI choose its own path
-costs no accuracy. It doesn't show that the AI is more accurate than a checklist. We also wrote the cases ourselves, so this
-is not a measure of real-world performance.
+The checklist looks for phrases like "my login". It cleared the two payments where someone handed over an open session in
+other words, such as *"Finance desk pe mera wala khula hi hai... Tu hi approve maar dena"* (mine is already open at the
+finance desk, you just approve it). The AI understood both.
+
+How far to trust this:
+
+- We wrote the cases ourselves, and the rules in code decide the verdict in both columns.
+- The first run scored 25. The miss showed that our message search was too narrow, so we fixed it and ran the exam again.
+- On 10 new messages nothing had been tuned on, the AI judged 8 correctly and the checklist 6. We then fixed the cause of both misses.
 
 ## What it can still miss
 
+- Messages are found by searching for words, so a handover that uses none of them is missed.
 - A payment split into smaller ones is only noticed when one login makes them all, to one supplier, within 72 hours.
 - Approving from your own laptop while on leave is allowed if nothing else looks odd, because people do work from home.
 
