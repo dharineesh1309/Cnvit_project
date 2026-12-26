@@ -92,7 +92,8 @@ def same_person(f: Facts) -> RuleResult:
     personal = next((d for r in makers for d in f.find("get_device", device_id=r.data["device_id"], shared=False)), None)
 
     if shared:
-        where = f"{a_name}'s approval came from {device}, the device {m_name} was using"
+        where = f"{a_name}'s login approved this from {device}, " + (
+            f"the same computer {m_name}'s login used" if device == s_make.data["device_id"] else f"{m_name}'s computer")
         away = leave + gave
         if present and away:
             return _r(rid, "UNKNOWN", f"{where}. The records disagree about whether {a_name} was there.", base + away + present)
@@ -129,11 +130,11 @@ def same_person(f: Facts) -> RuleResult:
     if gave and not present:
         return _r(rid, "UNKNOWN", f"The devices differ, but {a_name} had shared a login with {m_name}.", base + gave + leave)
     if leave and not f.looked("search_messages"):
-        return _r(rid, "UNKNOWN", f"{a_name} approved while on leave. Messages still need checking for a shared login.", base + leave)
+        return _r(rid, "UNKNOWN", f"{a_name}'s login approved this while {a_name} was on leave. Messages still need checking for a shared login.", base + leave)
     if not leave_known:
         return _r(rid, "UNKNOWN", f"We still need to check whether {a_name} was on leave.", base)
     note = f" {a_name} was on leave but used a separate device." if leave else ""
-    return _r(rid, "NOT_FIRED", f"{m_name} and {a_name} used separate devices, and nothing suggests a borrowed login.{note}",
+    return _r(rid, "NOT_FIRED", f"{m_name}'s and {a_name}'s logins used separate devices, and nothing suggests a borrowed login.{note}",
               base + leave + present)
 
 
