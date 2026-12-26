@@ -1,0 +1,47 @@
+"""The fixed investigation: which lookup comes next, given what is known.
+
+Used by rules_only mode, and when no LLM is available. Stateless: looks at Facts, returns one lookup or None.
+"""
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any, Iterator, Optional
+
+from backend.facts import Facts, day, key, when
+
+MESSAGE_WORDS = "login password credentials id otp"
+
+
+def _wanted(f: Facts) -> Iterator[tuple[str, dict[str, Any]]]:
+    p = f.payment
+    made, approved = when(p.created_at), when(p.approved_at)
+    for account, at in ((p.created_by_account, made), (p.approved_by_account, approved)):
+        if account:
+            yield "get_account", {"account_id": account}
+            if at:
+                yield "get_logins", {"account_id": account, "start": (at - timedelta(hours=12)).isoformat(),
+                                     "end": f"{day(at)}T23:59:59+05:30"}
+    for account in (p.created_by_account, p.approved_by_account):
+        if owner := f.owner(account)[0]:
+            yield "get_employee", {"employee_id": owner}
+    approver = f.owner(p.approved_by_account)[0]
+    if approver and approved:
+        if s := f.session(p.approved_by_account, approved):
+            if s.data.get("device_id"):
+                yield "get_device", {"device_id": s.data["device_id"]}
+        yield "get_leave", {"employee_id": approver, "date": day(approved)}
+        yield "get_door_access", {"employee_id": approver, "date": day(approved)}
+        yield "search_messages", {"query": MESSAGE_WORDS, "employee_id": approver,
+                                  "start": (approved - timedelta(days=14)).isoformat(), "end": approved.isoformat()}
+    yield "get_vendor_changes", {"vendor_id": p.vendor_id}
+    yield "get_approval_policy", {}
+    # who else touched the supplier
+    for r in f.find("get_vendor_changes", vendor_id=p.vendor_id):
+        if r.data.get("account_id"):
+            yield "get_account", {"account_id": r.data["account_id"]}
+            if owner := f.owner(r.data["account_id"])[0]:
+                yield "get_employee", {"employee_id": owner}
+
+
+def next_lookup(f: Facts, failed: set[tuple]) -> Optional[tuple[str, dict[str, Any]]]:
+    return next(((t, a) for t, a in _wanted(f) if key(t, a) not in f.done and key(t, a) not in failed), None)
