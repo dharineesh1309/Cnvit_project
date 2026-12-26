@@ -19,6 +19,7 @@ def seed(db: sqlite3.Connection) -> None:
           vendor_id TEXT, at TEXT, start TEXT, end TEXT);
         CREATE INDEX IF NOT EXISTS evidence_lookup ON evidence(tool, employee_id, account_id, device_id, vendor_id, at);
         CREATE TABLE IF NOT EXISTS actions (kind TEXT NOT NULL, target TEXT NOT NULL, PRIMARY KEY(kind, target));
+        CREATE TABLE IF NOT EXISTS alert_delivery (target TEXT PRIMARY KEY, sent INTEGER NOT NULL);
     """)
     db.execute("INSERT OR IGNORE INTO payments VALUES (?,?,?,?,?,?,?,?,?,?)", (
         "P-01", "V-01", "Shakti Traders", 4000000, "ravi.k", f"{DAY}T10:12:00+05:30",
@@ -160,5 +161,5 @@ def seed(db: sqlite3.Connection) -> None:
             f"P-{n:02d}", f"V-{v:02d}", vendors[v-1], 75000 + (n * 13000) % 900000,
             accounts[maker], f"{d}T11:00:00+05:30", "meena.i", f"{d}T11:25:00+05:30",
             "Regular supplier invoice", "APPROVED"))
-    db.execute("PRAGMA user_version=3")
+    db.execute("PRAGMA user_version=4")
     db.commit()

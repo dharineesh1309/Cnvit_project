@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -31,7 +33,7 @@ def open_world(sandbox_id: str | None = None) -> "SqliteWorld":
             seed(db)
     else:
         with sqlite3.connect(path) as db:
-            if db.execute("PRAGMA user_version").fetchone()[0] < 3:
+            if db.execute("PRAGMA user_version").fetchone()[0] < 4:
                 seed(db)
     if created and sandbox_id is not None:
         sandboxes = sorted(DATA.glob("sandbox_*.sqlite"), key=lambda p: p.stat().st_mtime)
@@ -128,6 +130,12 @@ class SqliteWorld:
         if kind not in ("HOLD_PAYMENT", "LOCK_ACCOUNT", "SEND_ALERT"):
             return ActionResult(ok=False, kind="SEND_ALERT", target=target, detail="Unknown action")
         with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existed = db.execute("SELECT 1 FROM actions WHERE kind=? AND target=?", (kind, target)).fetchone()
+            if existed:
+                delivery = db.execute("SELECT sent FROM alert_delivery WHERE target=?", (target,)).fetchone()
+                return ActionResult(ok=True, kind=kind, target=target, detail="Already recorded",
+                                    simulated=not bool(delivery and delivery[0]))
             if kind == "HOLD_PAYMENT":
                 if not self.get_payment(target):
                     return ActionResult(ok=False, kind=kind, target=target, detail="Payment not found")
@@ -139,10 +147,25 @@ class SqliteWorld:
                 data = json.loads(row[0])
                 data["active"] = False
                 db.execute("UPDATE evidence SET data=? WHERE tool='get_account' AND account_id=?", (json.dumps(data), target))
-            existed = db.execute("SELECT 1 FROM actions WHERE kind=? AND target=?", (kind, target)).fetchone()
+            if kind == "SEND_ALERT":
+                url = os.environ.get("SLACK_WEBHOOK_URL")
+                if url:
+                    payload = json.dumps({"text": f"TwoKeys: case {target} needs review. {reason}"}).encode("utf-8")
+                    try:
+                        request = urllib.request.Request(url, data=payload,
+                                                         headers={"Content-Type": "application/json"}, method="POST")
+                        with urllib.request.urlopen(request, timeout=3) as response:
+                            if response.status >= 300:
+                                return ActionResult(ok=False, kind=kind, target=target,
+                                                    detail="Alert delivery failed; please retry")
+                    except Exception:
+                        return ActionResult(ok=False, kind=kind, target=target,
+                                            detail="Alert delivery failed; please retry")
+                db.execute("INSERT INTO alert_delivery VALUES (?,?)", (target, int(bool(url))))
             db.execute("INSERT OR IGNORE INTO actions VALUES (?,?)", (kind, target))
         return ActionResult(ok=True, kind=kind, target=target,
-                            detail="Already recorded" if existed else "Action recorded (simulated)")
+                            detail="Alert sent" if kind == "SEND_ALERT" and url else "Action recorded (simulated)",
+                            simulated=not (kind == "SEND_ALERT" and bool(url)))
 
     def sandbox_options(self) -> SandboxOptions:
         with self._db() as db:
@@ -165,8 +188,6 @@ class SqliteWorld:
     def apply_fraud_step(self, step: FraudStep) -> StepResult:
         if self.sandbox_id is None:
             return StepResult(ok=False, detail="Fraud steps require a private sandbox")
-        if step.kind not in ("CREATE_PAYMENT", "APPROVE_PAYMENT"):
-            return StepResult(ok=False, detail="This move is not available yet")
         at = step.at or "2026-12-21T12:00:00+05:30"
         try:
             if datetime.fromisoformat(at).tzinfo is None:
@@ -185,18 +206,21 @@ class SqliteWorld:
             rights = json.loads(account[0])
             if not rights["active"]:
                 return StepResult(ok=False, detail="The account is locked")
-            required = "CREATE_PAYMENT" if step.kind == "CREATE_PAYMENT" else "APPROVE_PAYMENT"
-            if required not in rights["rights"]:
+            required = {"CREATE_PAYMENT": "CREATE_PAYMENT", "APPROVE_PAYMENT": "APPROVE_PAYMENT",
+                        "CHANGE_VENDOR_BANK": "EDIT_VENDOR"}.get(step.kind)
+            if required and required not in rights["rights"]:
                 return StepResult(ok=False, detail=f"{step.as_account} lacks {required} right")
             if step.kind == "CREATE_PAYMENT":
-                if step.vendor_id != "V-01" or not isinstance(step.amount, int) or step.amount <= 0:
+                vendor = db.execute("SELECT vendor_name FROM payments WHERE vendor_id=? LIMIT 1",
+                                    (step.vendor_id,)).fetchone()
+                if not vendor or not isinstance(step.amount, int) or step.amount <= 0:
                     return StepResult(ok=False, detail="Choose a known vendor and a positive whole-rupee amount")
-                next_id = db.execute("SELECT COUNT(*) FROM payments").fetchone()[0] + 1
+                next_id = db.execute("SELECT MAX(CAST(substr(payment_id,3) AS INTEGER)) FROM payments").fetchone()[0] + 1
                 payment_id = f"P-{next_id:02d}"
                 db.execute("INSERT INTO payments VALUES (?,?,?,?,?,?,?,?,?,?)", (
-                    payment_id, "V-01", "Shakti Traders", step.amount, step.as_account, at,
+                    payment_id, step.vendor_id, vendor[0], step.amount, step.as_account, at,
                     None, None, "", "PENDING"))
-            else:
+            elif step.kind == "APPROVE_PAYMENT":
                 payment_id = step.payment_id
                 payment = db.execute("SELECT * FROM payments WHERE payment_id=?", (payment_id,)).fetchone()
                 if not payment or payment["status"] != "PENDING":
@@ -205,7 +229,32 @@ class SqliteWorld:
                     return StepResult(ok=False, detail="Approval cannot predate creation")
                 db.execute("UPDATE payments SET approved_by_account=?, approved_at=?, status='APPROVED' WHERE payment_id=?",
                            (step.as_account, at, payment_id))
-            next_login = db.execute("SELECT COUNT(*) FROM evidence WHERE tool='get_logins'").fetchone()[0] + 1
+            elif step.kind == "CHANGE_VENDOR_BANK":
+                if not db.execute("SELECT 1 FROM payments WHERE vendor_id=?", (step.vendor_id,)).fetchone():
+                    return StepResult(ok=False, detail="Unknown vendor")
+                number = db.execute("SELECT COALESCE(MAX(CAST(substr(ref,18) AS INTEGER)),0)+1 "
+                                    "FROM evidence WHERE tool='get_vendor_changes'").fetchone()[0]
+                ref = f"vendor_change:VC-{number:04d}"
+                data = dict(vendor_id=step.vendor_id, account_id=step.as_account,
+                            field="bank_account", verified=False, at=at)
+                db.execute("INSERT INTO evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (
+                    ref, "get_vendor_changes", "ERP",
+                    f"{step.as_account} changed the supplier bank details at {at}.",
+                    json.dumps(data), None, step.as_account, None, step.vendor_id, at, None, None))
+                payment_id = None
+            else:
+                if not step.text or not step.text.strip() or len(step.text) > 1000:
+                    return StepResult(ok=False, detail="Message text must be 1-1000 characters")
+                number = db.execute("SELECT COALESCE(MAX(CAST(substr(ref,11) AS INTEGER)),0)+1 "
+                                    "FROM evidence WHERE tool='search_messages'").fetchone()[0]
+                ref = f"message:M-{number:04d}"
+                data = dict(sender_id=rights["employee_id"], recipient_id=None, text=step.text, at=at)
+                db.execute("INSERT INTO evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (
+                    ref, "search_messages", "MESSAGES", f"{step.as_account} sent a message at {at}.",
+                    json.dumps(data), None, step.as_account, None, None, at, None, None))
+                payment_id = None
+            next_login = db.execute("SELECT COALESCE(MAX(CAST(substr(ref,9) AS INTEGER)),0)+1 "
+                                    "FROM evidence WHERE tool='get_logins'").fetchone()[0]
             ref = f"login:L-{next_login:04d}"
             data = dict(account_id=step.as_account, device_id=step.device_id, at=at)
             db.execute("INSERT INTO evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (
