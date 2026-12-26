@@ -215,14 +215,20 @@ class SqliteWorld:
                 requested_at = datetime.fromisoformat(step.at)
                 if requested_at.tzinfo is None:
                     raise ValueError
+                if requested_at.year in (1, 9999):
+                    return StepResult(ok=False, detail="at is outside the supported time range")
                 requested_at = requested_at.astimezone(IST)
-        except ValueError:
+        except (ValueError, OverflowError):
             return StepResult(ok=False, detail="at must be an ISO time with offset")
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             clock = datetime.fromisoformat(db.execute(
                 "SELECT at FROM sandbox_clock WHERE id=1").fetchone()[0]).astimezone(IST)
             at_time = requested_at or clock
+            try:
+                next_clock = max(clock, at_time) + timedelta(minutes=5)
+            except OverflowError:
+                return StepResult(ok=False, detail="at is outside the supported time range")
             at = at_time.isoformat()
             account = db.execute("SELECT data FROM evidence WHERE tool='get_account' AND account_id=?",
                                  (step.as_account,)).fetchone()
@@ -297,7 +303,7 @@ class SqliteWorld:
             db.execute("UPDATE evidence SET data=? WHERE tool='get_device' AND device_id=?",
                        (json.dumps(device_data), step.device_id))
             db.execute("UPDATE sandbox_clock SET at=? WHERE id=1",
-                       ((max(clock, at_time) + timedelta(minutes=5)).isoformat(),))
+                       (next_clock.isoformat(),))
         return StepResult(ok=True, detail=f"{step.kind} recorded", payment_id=payment_id)
 
     def access_risks(self) -> list[AccessRisk]:

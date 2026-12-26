@@ -2,7 +2,7 @@
 
 **Done:** In progress: SQLite-backed first borrowed-login case with nine read-only lookups, private sandbox, create/approve steps and simulated actions. Seed expanded to 25 employees, 30 accounts, 25 devices, 12 suppliers, 60 payments and two weeks of activity. Borrowed login, leaver account and innocent shared desk have focused rule checks.
 
-**Doing now:** World consistency fixes requested by Sanjay; live agent evaluation waits for his API-key update.
+**Doing now:** Small fraud-step time-bound fix; live agent evaluation waits for a working API key.
 
 **Needs from others:** Sanjay's approval before pushing this branch. A working AI key when he is ready for the live exam; the configured Gemini key returned HTTP 401, so no agent score is reported.
 
@@ -15,3 +15,5 @@
 **Exam labels:** In progress: 20 story-labelled payments (9 violations covering all four rules, 8 innocent including suspicious lookalikes, 3 missing-evidence cases). Labels live only in eval/cases.json. Linked records were checked with a fresh sandbox and rules-only investigation; the labels were not changed to fit its verdicts.
 
 **Requested consistency fixes:** Every device lookup now includes `shared`, with only LT-12 true; the second shared-desk story uses LT-12 too. Sandbox steps advance a persisted five-minute clock, and time comparisons normalize to IST. The sandbox cap is 250; SQLite connections close before eviction. Concurrent payment creation uses BEGIN IMMEDIATE. The exam-label test checks labels and payment presence without asserting rule agreement. Checked with focused world tests and the full suite.
+
+**Time-bound fix:** Fraud steps with `at` in year 1 or 9999 now return `ok=False` without writing a payment; overflow during time conversion or clock advance is also rejected. Checked with a focused regression test.
