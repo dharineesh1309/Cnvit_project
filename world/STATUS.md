@@ -12,4 +12,4 @@
 
 **Exam labels:** In progress: 20 story-labelled payments (9 violations covering all four rules, 8 innocent including suspicious lookalikes, 3 missing-evidence cases). Labels live only in eval/cases.json. Linked records were checked with a fresh sandbox and rules-only investigation; the labels were not changed to fit its verdicts.
 
-**Evaluation runner:** In progress: writes EvalReport only after every agent run completes, checkpoints each case for a later retry, and uses REQUIRE_LLM=1 so a recorded fallback is never counted. A no-result report has generated_at=null. Resume behavior is covered by a test.
+**Evaluation runner:** In progress: writes EvalReport only after every agent run completes, checkpoints a partial run for a later retry, and uses REQUIRE_LLM=1 so a recorded fallback is never counted. A no-result report has generated_at=null. A finished run deletes its checkpoint, and edits to the cases, backend Python files, world/__init__.py or world/seed.py invalidate a partial run. Resume and reset behavior are covered by tests.

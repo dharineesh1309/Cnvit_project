@@ -1,7 +1,8 @@
-"""Run the story-labelled exam. Re-run this command after an AI rate limit to resume.
+"""Run the story-labelled exam. Re-run after a rate limit to resume a partial exam.
 
 Run from the repository root: python -m world.eval.run_eval
 No AI key means rules-only progress is saved, but no agent score is reported.
+A completed exam starts fresh on the next invocation.
 """
 from __future__ import annotations
 
@@ -17,6 +18,8 @@ from contract.models import EvalReport, EvalRow
 
 HERE = Path(__file__).parent
 IST = timezone(timedelta(hours=5, minutes=30))
+SOURCE_PATHS = [*sorted((HERE.parents[1] / "backend").glob("*.py")),
+                HERE.parent / "__init__.py", HERE.parent / "seed.py"]
 
 
 def _write(path: Path, value: dict) -> None:
@@ -26,16 +29,25 @@ def _write(path: Path, value: dict) -> None:
     temporary.replace(path)
 
 
+def _fingerprint(cases_path: Path) -> str:
+    digest = hashlib.sha256()
+    for path in [cases_path, *SOURCE_PATHS]:
+        digest.update(str(path).encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
 def run(cases_path: Path = HERE / "cases.json", progress_path: Path = HERE / "progress.json",
         report_path: Path = HERE / "report.json") -> tuple[EvalReport, bool]:
-    raw = cases_path.read_bytes()
-    cases = json.loads(raw)
-    digest = hashlib.sha256(raw).hexdigest()
+    cases = json.loads(cases_path.read_bytes())
+    digest = _fingerprint(cases_path)
     if len({c["payment_id"] for c in cases}) != len(cases):
         raise ValueError("Exam payment IDs must be unique")
     saved = json.loads(progress_path.read_text(encoding="utf-8")) if progress_path.exists() else {}
-    progress: dict = saved if saved.get("cases_sha256") == digest else {"cases_sha256": digest, "rows": {}}
-    if saved.get("cases_sha256") != digest:
+    progress: dict = saved if saved.get("inputs_sha256") == digest else {"inputs_sha256": digest, "rows": {}}
+    if saved.get("inputs_sha256") != digest:
         _write(report_path, EvalReport().model_dump())
     prior = os.environ.get("REQUIRE_LLM")
     os.environ["REQUIRE_LLM"] = "1"
@@ -74,6 +86,7 @@ def run(cases_path: Path = HERE / "cases.json", progress_path: Path = HERE / "pr
                         rules_only_correct=sum(r.rules_only == r.expected for r in rows),
                         agent_correct=sum(r.agent == r.expected for r in rows))
     _write(report_path, report.model_dump())
+    progress_path.unlink(missing_ok=True)
     return report, True
 
 
