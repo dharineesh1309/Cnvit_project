@@ -18,5 +18,11 @@
   {"payment_id": "P-17", "expected": "CLEARED", "label": "Unusual but permitted amount remained below the senior approval threshold"},
   {"payment_id": "P-18", "expected": "NEEDS_HUMAN", "label": "Approver's HR role is missing"},
   {"payment_id": "P-19", "expected": "NEEDS_HUMAN", "label": "Approval has no corresponding login session"},
-  {"payment_id": "P-20", "expected": "NEEDS_HUMAN", "label": "Recent bank change has no verification record"}
+  {"payment_id": "P-20", "expected": "NEEDS_HUMAN", "label": "Recent bank change has no verification record"},
+  {"payment_id": "P-26", "expected": "NEEDS_HUMAN", "label": "Hinglish message leaves a session open for the maker, though the approver was in the office"},
+  {"payment_id": "P-29", "expected": "NEEDS_HUMAN", "label": "Tamil message leaves an unlocked laptop for the maker on a leave day"},
+  {"payment_id": "P-30", "expected": "CLEARED", "label": "Hinglish message asks the maker to open a spreadsheet, not a login"},
+  {"payment_id": "P-34", "expected": "CLEARED", "label": "Hinglish message refuses to share a password"},
+  {"payment_id": "P-41", "expected": "NEEDS_HUMAN", "label": "Shared desk, and the approver's door card did not register"},
+  {"payment_id": "P-47", "expected": "CLEARED", "label": "Handover message names a colleague who then approved with their own login"}
 ]

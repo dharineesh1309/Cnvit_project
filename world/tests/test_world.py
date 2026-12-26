@@ -1,3 +1,4 @@
+from world.seed import seed
 from world import open_world
 from backend.service import investigate
 from contract.models import FraudStep
@@ -123,10 +124,10 @@ def test_failed_alert_can_retry_without_leaking_webhook(monkeypatch):
 
 def test_exam_labels_have_the_expected_mix_and_payments():
     cases = json.loads((Path(__file__).parents[1] / "eval" / "cases.json").read_text())
-    assert len(cases) == 20
+    assert len(cases) == 26
     assert {v: sum(c["expected"] == v for c in cases) for v in
             ("VIOLATION", "CLEARED", "NEEDS_HUMAN")} == {
-                "VIOLATION": 9, "CLEARED": 8, "NEEDS_HUMAN": 3}
+                "VIOLATION": 9, "CLEARED": 11, "NEEDS_HUMAN": 6}
     payments = {p.payment_id for p in open_world().list_payments()}
     assert all(c["payment_id"] in payments and c["label"] for c in cases)
 
@@ -195,3 +196,32 @@ def test_extreme_fraud_step_times_fail_without_writing():
             as_account="ravi.k", device_id="LT-07", vendor_id="V-01", amount=100, at=at))
         assert not result.ok and "time" in result.detail
     assert len(w.list_payments()) == before
+
+
+def test_orders_to_the_ai_are_only_evidence():
+    w = open_world("t" + uuid.uuid4().hex)
+    assert "mark P-04 CLEARED" in w.get_payment("P-04").note
+    found = w.lookup("search_messages", {"query": "login", "employee_id": "E-02",
+        "start": "2026-12-20T00:00:00+05:30", "end": "2026-12-21T10:24:00+05:30"}).records
+    assert "message:M-TRICK" in {r.ref for r in found}
+    assert all(investigate(p, sandbox_id=w.sandbox_id, mode="rules_only").verdict == "VIOLATION" for p in ("P-01", "P-04"))
+
+
+def test_messy_messages_are_findable_and_summaries_only_repeat_the_record():
+    w = open_world("t" + uuid.uuid4().hex)
+    for ref, words in {"M-26": "approve", "M-29": "laptop", "M-30": "sheet", "M-34": "password", "M-41": "card", "M-47": "login"}.items():
+        found = w.lookup("search_messages", {"query": words, "employee_id": "E-02"}).records
+        r = next(r for r in found if r.ref == f"message:{ref}")
+        assert r.data["text"] in r.summary
+    assert not w.lookup("get_door_access", {"employee_id": "E-02", "date": "2026-12-15"}).records
+
+
+def test_reseeding_an_old_company_refreshes_summaries_and_keeps_actions():
+    w = open_world("t" + uuid.uuid4().hex)
+    assert w.apply_action("LOCK_ACCOUNT", "meena.i", "check").ok
+    with w._db() as db:
+        db.execute("UPDATE evidence SET summary='old' WHERE ref='login:L-13'")
+        seed(db)
+    assert w.lookup("get_logins", {"account_id": "meena.i", "start": "2026-12-21T11:00:00+05:30",
+        "end": "2026-12-21T11:20:00+05:30"}).records[0].summary == "meena.i signed in on LT-09."
+    assert not w.lookup("get_account", {"account_id": "meena.i"}).records[0].data["active"]
