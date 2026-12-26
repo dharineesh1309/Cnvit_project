@@ -15,8 +15,7 @@ from contract.models import RuleResult, Verdict
 
 BANK_CHANGE_WINDOW = timedelta(hours=72)
 
-# ponytail: keyword match for "here is my login", English and Hinglish. If the evaluation shows misses,
-# let the LLM point at the message and keep this as the check.
+# Plain wording is caught here. The LLM can add messages these patterns miss (Facts.shared_login), never remove one.
 _LOGIN = r"(?:log[\s-]?in|password|passcode|pass|credentials?|user\s?id|otp|pin)"
 _SHARES = re.compile(rf"\b(?:my|mera|meri|mere)\s+(?:\w+\s+)?{_LOGIN}\b"
                      r"|\b(?:password|passcode|otp|pin)(?:\s*:\s*|\s+(?:is|hai)\s+(?!required|needed|expired|wrong|not\b))\S+", re.I)
@@ -75,7 +74,7 @@ def same_person(f: Facts) -> RuleResult:
     door_refs = present or [r.ref for _, r in swipes[-1:]] or f.absent_ref("get_door_access", employee_id=approver, date=today)
     # only the approver's own words count, and only when sent to the maker
     gave = [r.ref for r in f.find("search_messages", sender_id=approver, recipient_id=maker)
-            if shares_login(str(r.data.get("text", "")))]
+            if r.ref in f.shared_login or shares_login(str(r.data.get("text", "")))]
     leave_known = bool(leave) or f.looked("get_leave", employee_id=approver, date=today)
 
     if shared:

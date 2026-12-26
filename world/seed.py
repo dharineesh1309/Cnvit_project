@@ -1,30 +1,32 @@
 """Deterministic first slice of the synthetic company."""
 import json
 import sqlite3
+from datetime import date, timedelta
 
 DAY = "2026-12-21"
 
 
 def seed(db: sqlite3.Connection) -> None:
     db.executescript("""
-        CREATE TABLE payments (
+        CREATE TABLE IF NOT EXISTS payments (
           payment_id TEXT PRIMARY KEY, vendor_id TEXT NOT NULL, vendor_name TEXT NOT NULL,
           amount INTEGER NOT NULL, created_by_account TEXT NOT NULL, created_at TEXT NOT NULL,
           approved_by_account TEXT, approved_at TEXT, note TEXT NOT NULL DEFAULT '',
           status TEXT NOT NULL DEFAULT 'APPROVED');
-        CREATE TABLE evidence (
+        CREATE TABLE IF NOT EXISTS evidence (
           ref TEXT PRIMARY KEY, tool TEXT NOT NULL, system TEXT NOT NULL, summary TEXT NOT NULL,
           data TEXT NOT NULL, employee_id TEXT, account_id TEXT, device_id TEXT,
           vendor_id TEXT, at TEXT, start TEXT, end TEXT);
-        CREATE INDEX evidence_lookup ON evidence(tool, employee_id, account_id, device_id, vendor_id, at);
-        CREATE TABLE actions (kind TEXT NOT NULL, target TEXT NOT NULL, PRIMARY KEY(kind, target));
+        CREATE INDEX IF NOT EXISTS evidence_lookup ON evidence(tool, employee_id, account_id, device_id, vendor_id, at);
+        CREATE TABLE IF NOT EXISTS actions (kind TEXT NOT NULL, target TEXT NOT NULL, PRIMARY KEY(kind, target));
+        CREATE TABLE IF NOT EXISTS alert_delivery (target TEXT PRIMARY KEY, sent INTEGER NOT NULL);
     """)
-    db.execute("INSERT INTO payments VALUES (?,?,?,?,?,?,?,?,?,?)", (
+    db.execute("INSERT OR IGNORE INTO payments VALUES (?,?,?,?,?,?,?,?,?,?)", (
         "P-01", "V-01", "Shakti Traders", 4000000, "ravi.k", f"{DAY}T10:12:00+05:30",
         "meena.i", f"{DAY}T10:24:00+05:30", "Urgent year-end invoice", "APPROVED"))
 
     def add(tool, ref, system, summary, **data):
-        db.execute("INSERT INTO evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (
+        db.execute("INSERT OR IGNORE INTO evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (
             ref, tool, system, summary, json.dumps(data, sort_keys=True),
             data.get("employee_id"), data.get("account_id"), data.get("device_id"),
             data.get("vendor_id"), data.get("at"), data.get("start"), data.get("end")))
@@ -57,4 +59,167 @@ def seed(db: sqlite3.Connection) -> None:
     add("search_messages", "message:M-01", "MESSAGES", "Meena told Ravi he could use her login.",
         sender_id="E-02", recipient_id="E-01", text="I am travelling, use my login if anything is urgent.",
         at="2026-12-20T17:00:00+05:30")
+
+    names = [
+        "Arun Nair", "Asha Patel", "Kabir Menon", "Priya Shah", "Vikram Rao",
+        "Nisha Desai", "Dev Iyer", "Tara Singh", "Farah Khan", "Rohan Das",
+        "Leela Gupta", "Mohan Joshi", "Sana Ali", "Kiran Rao", "Neha Bhat",
+        "Anil Sethi", "Pooja Nair", "Ishaan Shah", "Diya Menon", "Omkar Kulkarni",
+        "Ritika Sen", "Aditya Jain", "Zoya Ansari",
+    ]
+    accounts = {1: "ravi.k", 2: "meena.i"}
+    for i, name in enumerate(names, 3):
+        emp = f"E-{i:02d}"
+        role = "Finance Manager" if i == 5 else "Accounts Executive"
+        add("get_employee", f"employee:{emp}", "HR", f"{name} is a {role.lower()}.",
+            employee_id=emp, name=name, role=role,
+            exit_date="2026-12-10" if i == 3 else None)
+        account = {3: "arun.n", 4: "asha.p", 5: "kabir.m"}.get(i, f"staff{i:02d}")
+        accounts[i] = account
+        add("get_account", f"account:{account}", "LOGIN", f"{account} belongs to {name}.",
+            account_id=account, employee_id=emp, active=True,
+            rights=["APPROVE_PAYMENT"] if i == 5 else ["CREATE_PAYMENT", "EDIT_VENDOR"])
+    for i in range(6, 11):
+        account = f"staff{i:02d}.backup"
+        add("get_account", f"account:{account}", "LOGIN", f"{account} belongs to {names[i-3]}.",
+            account_id=account, employee_id=f"E-{i:02d}", active=True, rights=["VIEW_PAYMENT"])
+
+    # Twenty-five machines. LT-07 and LT-09 retain their contract-story assignments.
+    for i in range(1, 26):
+        if i in (7, 9):
+            continue
+        owner = {1: 7, 2: 9, 4: 12, 12: 4}.get(i, i)
+        add("get_device", f"device:LT-{i:02d}", "LOGIN", f"LT-{i:02d} is assigned to E-{owner:02d}.",
+            device_id=f"LT-{i:02d}", employee_id=f"E-{owner:02d}",
+            recent_accounts=[accounts[owner]] if owner in accounts else [])
+
+    vendors = ["Shakti Traders", "Lotus Office Supplies", "Western Cables", "Saffron Logistics",
+               "Malabar Papers", "Blue River Packaging", "Pioneer Safety", "Narmada Components",
+               "Sunrise Textiles", "Metro Repairs", "Coastal Hardware", "Cedar Services"]
+
+    # One login and entry per working day for ordinary staff, plus linked payment sessions below.
+    for offset in range(14):
+        d = (date(2026, 12, 8) + timedelta(days=offset)).isoformat()
+        for i in range(1, 26):
+            if i == 3 and d > "2026-12-10":
+                continue
+            if i == 2 and d >= "2026-12-20":
+                continue
+            device = ("LT-07" if i == 1 else "LT-09" if i == 2 else
+                      "LT-01" if i == 7 else "LT-02" if i == 9 else
+                      "LT-12" if i == 4 else "LT-04" if i == 12 else f"LT-{i:02d}")
+            at = f"{d}T09:00:00+05:30"
+            # Avoid a same-day Meena record on the borrowed-login day.
+            add("get_logins", f"login:L-{1000+offset*25+i:04d}", "LOGIN",
+                f"{accounts[i]} signed in on {device}.", account_id=accounts[i], device_id=device, at=at)
+            add("get_door_access", f"door:DR-{1000+offset*25+i:04d}", "DOOR",
+                f"E-{i:02d} entered the office.", employee_id=f"E-{i:02d}", direction="IN", at=at)
+
+    # P-02: Arun's working account creates a payment eleven days after he left.
+    db.execute("INSERT OR IGNORE INTO payments VALUES (?,?,?,?,?,?,?,?,?,?)", (
+        "P-02", "V-02", vendors[1], 820000, "arun.n", f"{DAY}T10:10:00+05:30",
+        "kabir.m", f"{DAY}T10:40:00+05:30", "Monthly stationery order", "APPROVED"))
+    add("get_logins", "login:L-03", "LOGIN", "arun.n signed in after Arun left.",
+        account_id="arun.n", device_id="LT-03", at=f"{DAY}T10:00:00+05:30")
+    add("get_logins", "login:L-04", "LOGIN", "kabir.m signed in to approve P-02.",
+        account_id="kabir.m", device_id="LT-05", at=f"{DAY}T10:30:00+05:30")
+
+    # P-03: two real employees use the shared finance desk, with separate swipes.
+    db.execute("INSERT OR IGNORE INTO payments VALUES (?,?,?,?,?,?,?,?,?,?)", (
+        "P-03", "V-03", vendors[2], 1100000, "asha.p", "2026-12-19T10:15:00+05:30",
+        "kabir.m", "2026-12-19T10:32:00+05:30", "Cable shipment", "APPROVED"))
+    add("get_logins", "login:L-05", "LOGIN", "asha.p signed in at the finance desk.",
+        account_id="asha.p", device_id="LT-12", at="2026-12-19T10:05:00+05:30")
+    add("get_logins", "login:L-06", "LOGIN", "kabir.m signed in at the finance desk.",
+        account_id="kabir.m", device_id="LT-12", at="2026-12-19T10:25:00+05:30")
+    add("get_door_access", "door:DR-02", "DOOR", "Asha entered before creating P-03.",
+        employee_id="E-04", direction="IN", at="2026-12-19T09:20:00+05:30")
+    add("get_door_access", "door:DR-03", "DOOR", "Kabir entered before approving P-03.",
+        employee_id="E-05", direction="IN", at="2026-12-19T09:35:00+05:30")
+    db.execute("UPDATE evidence SET data=? WHERE ref='device:LT-12'",
+               (json.dumps(dict(device_id="LT-12", employee_id="E-04",
+                                recent_accounts=["asha.p", "kabir.m"])),))
+    # Correct the first seeded version's generic desk assignments on upgrade.
+    db.execute("UPDATE evidence SET data=?, employee_id=? WHERE ref='device:LT-04'",
+               (json.dumps(dict(device_id="LT-04", employee_id="E-12",
+                                recent_accounts=[accounts[12]])), "E-12"))
+    db.execute("UPDATE evidence SET data=json_set(data, '$.device_id', 'LT-12'), device_id='LT-12' "
+               "WHERE tool='get_logins' AND account_id='asha.p' AND ref LIKE 'login:L-1%'")
+    db.execute("UPDATE evidence SET data=json_set(data, '$.device_id', 'LT-04'), device_id='LT-04' "
+               "WHERE tool='get_logins' AND account_id=? AND ref LIKE 'login:L-1%'", (accounts[12],))
+    # An independently verified change is visible but does not break the bank-change rule.
+    add("get_vendor_changes", "vendor_change:VC-02", "ERP", "The V-03 bank update was verified.",
+        vendor_id="V-03", account_id="staff06", field="bank_account", verified=True,
+        at="2026-12-18T14:00:00+05:30")
+
+    # Fifty-seven routine payments span the same two weeks and twelve suppliers.
+    for n in range(4, 61):
+        maker = 6 + ((n - 4) % 20)
+        d = (date(2026, 12, 8) + timedelta(days=((n - 4) // 5) % 12)).isoformat()
+        v = 1 + ((n - 1) % 12)
+        db.execute("INSERT OR IGNORE INTO payments VALUES (?,?,?,?,?,?,?,?,?,?)", (
+            f"P-{n:02d}", f"V-{v:02d}", vendors[v-1], 75000 + (n * 13000) % 900000,
+            accounts[maker], f"{d}T11:00:00+05:30", "meena.i", f"{d}T11:25:00+05:30",
+            "Regular supplier invoice", "APPROVED"))
+
+    # The exam cases are keyed by payment ID, but their labels live only in eval/cases.json.
+    def payment(n, **fields):
+        assignments = ", ".join(f"{key}=?" for key in fields)
+        db.execute(f"UPDATE payments SET {assignments} WHERE payment_id=?",
+                   (*fields.values(), f"P-{n:02d}"))
+
+    def account_right(account, right):
+        row = db.execute("SELECT data FROM evidence WHERE ref=?", (f"account:{account}",)).fetchone()
+        data = json.loads(row[0])
+        data["rights"] = list(dict.fromkeys([*data["rights"], right]))
+        db.execute("UPDATE evidence SET data=? WHERE ref=?", (json.dumps(data), f"account:{account}"))
+
+    add("get_vendor_changes", "vendor_change:VC-04", "ERP", "V-04 bank details changed without verification.",
+        vendor_id="V-04", account_id="staff07", field="bank_account", verified=False,
+        at="2026-12-08T10:00:00+05:30")
+    payment(5, amount=3200000, approved_by_account="staff08")
+    account_right("staff08", "APPROVE_PAYMENT")
+    payment(6, approved_by_account="staff08")
+    add("get_vendor_changes", "vendor_change:VC-07", "ERP", "Maker changed V-07 bank details.",
+        vendor_id="V-07", account_id="staff09", field="bank_account", verified=False,
+        at="2026-12-08T10:00:00+05:30")
+    payment(8, approved_by_account="arun.n", approved_at=f"{DAY}T10:45:00+05:30")
+    account_right("arun.n", "APPROVE_PAYMENT")
+    payment(9, amount=3100000, approved_by_account=None, approved_at=None)
+    payment(10, created_at=f"{DAY}T10:20:00+05:30", approved_at=f"{DAY}T10:45:00+05:30")
+    add("get_logins", "login:L-10", "LOGIN", "Meena's account appeared on the maker's LT-04.",
+        account_id="meena.i", device_id="LT-04", at=f"{DAY}T10:35:00+05:30")
+    add("get_vendor_changes", "vendor_change:VC-11", "ERP", "V-11 bank change was checked independently.",
+        vendor_id="V-11", account_id="staff14", field="bank_account", verified=True,
+        at="2026-12-09T10:00:00+05:30")
+    add("get_logins", "login:L-12A", "LOGIN", "The maker signed in at the shared finance desk.",
+        account_id="staff14", device_id="LT-14", at="2026-12-09T10:30:00+05:30")
+    add("get_logins", "login:L-12B", "LOGIN", "Meena signed in at the shared finance desk.",
+        account_id="meena.i", device_id="LT-14", at="2026-12-09T11:15:00+05:30")
+    payment(13, vendor_id="V-06", vendor_name=vendors[5],
+            created_at=f"{DAY}T11:00:00+05:30", approved_at=f"{DAY}T11:25:00+05:30")
+    add("get_logins", "login:L-13", "LOGIN", "Meena approved from her own laptop while away.",
+        account_id="meena.i", device_id="LT-09", at=f"{DAY}T11:10:00+05:30")
+    payment(14, created_by_account="arun.n")
+    add("get_vendor_changes", "vendor_change:VC-15", "ERP", "Older V-03 bank change was unverified.",
+        vendor_id="V-03", account_id="staff17", field="bank_account", verified=False,
+        at="2026-12-06T10:00:00+05:30")
+    add("search_messages", "message:M-16", "MESSAGES", "Meena refused to share her login.",
+        sender_id="E-02", recipient_id="E-18", text="I won't share my login; please ask IT.",
+        at="2026-12-09T16:00:00+05:30")
+    db.execute("UPDATE evidence SET at=?, data=json_set(data, '$.at', ?) WHERE ref='message:M-16'",
+               ("2026-12-09T16:00:00+05:30", "2026-12-09T16:00:00+05:30"))
+    payment(16, vendor_id="V-06", vendor_name=vendors[5])
+    payment(17, amount=2490000, note="Unusual bulk invoice, verified by purchasing")
+    payment(18, amount=3100000, approved_by_account="staff19")
+    account_right("staff19", "APPROVE_PAYMENT")
+    db.execute("UPDATE evidence SET data=json_remove(data, '$.role') WHERE ref='employee:E-19'")
+    payment(19, approved_by_account="staff20")
+    account_right("staff20", "APPROVE_PAYMENT")
+    db.execute("DELETE FROM evidence WHERE tool='get_logins' AND account_id='staff20' "
+               "AND substr(at,1,10)='2026-12-11'")
+    add("get_vendor_changes", "vendor_change:VC-20", "ERP", "V-08 bank change lacks a verification record.",
+        vendor_id="V-08", account_id="staff23", field="bank_account",
+        at="2026-12-11T10:00:00+05:30")
+    db.execute("PRAGMA user_version=7")
     db.commit()

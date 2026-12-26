@@ -1,20 +1,23 @@
 """Investigation entry point. Owner: Dharineesh.
 
-Today: a rules-guided run with no LLM, labelled `recorded`. Next: the LLM chooses the lookups instead of plan.py.
-The verdict always comes from rules.py.
+The LLM chooses the lookups (agent.py). Then code runs any required check it skipped (plan.py), and the rules give the
+verdict (rules.py). With no LLM, the same checks run from the fixed plan and events are labelled `recorded`.
 """
 from __future__ import annotations
 
-from typing import Iterator, Literal
+import os
+from typing import Iterator, Literal, Optional
 
-from backend import rules
+from backend import agent, rules
 from backend.facts import Facts, key, when
-from backend.plan import next_lookup
-from contract.models import Case, Graph, GraphEdge, GraphNode, ProposedAction, RuleResult, StepEvent, Verdict
+from backend.llm import Brain, LLMError
+from backend.plan import OPENING, next_lookup
+from contract.models import (Case, Graph, GraphEdge, GraphNode, ProposedAction, RuleResult, StepEvent,
+                             ToolResult, Verdict)
 from world import open_world
 
 Mode = Literal["agent", "rules_only"]
-MAX_LOOKUPS = 30                                  # a stop for bad data, not a budget
+MAX_CHECKS = 40                                   # a stop for bad data, not a budget
 ASK = {"get_account": "Whose account is {account_id}?", "get_logins": "Where was {account_id} used from?",
        "get_employee": "Who is {employee_id}, and do they still work here?", "get_device": "Whose device is {device_id}?",
        "get_leave": "Was {employee_id} on leave that day?", "get_door_access": "Did {employee_id} come to the office?",
@@ -32,6 +35,38 @@ def open_case(payment_id: str, sandbox_id: str | None = None) -> Case:
         raise KeyError(payment_id)
     return Case(case_id=case_id_for(payment_id, sandbox_id), sandbox_id=sandbox_id, status="OPEN", payment=p,
                 title=f"INR {p.amount:,} to {p.vendor_name}")
+
+
+def safe_lookup(world, tool: str, args: dict) -> ToolResult:
+    try:
+        return world.lookup(tool, args)
+    except Exception as e:                        # a broken system is missing evidence, not a crash
+        return ToolResult(ok=False, tool=tool, error=f"system error ({type(e).__name__})")
+
+
+def triage(payment_id: str) -> Optional[Case]:
+    """Should this payment raise an alert? Uses only what a payment check would normally see: no leave, door or messages.
+    Returns an open case carrying the suspicions, or None."""
+    world, case = open_world(), open_case(payment_id)
+    f, skip = Facts(case.payment), set()
+    for _ in range(MAX_CHECKS):
+        step = next_lookup(f, skip)
+        if step is None:
+            break
+        tool, args = step
+        skip.add(key(tool, args))
+        if tool not in ("get_leave", "get_door_access", "search_messages"):
+            f.add(tool, args, safe_lookup(world, tool, args))
+    p = case.payment
+    alerts = [r for r in rules.evaluate(f) if r.status != "NOT_FIRED"]
+    if p.approved_by_account:
+        made, okd = f.session(p.created_by_account, when(p.created_at)), f.session(p.approved_by_account, when(p.approved_at))
+        device = okd and okd.data.get("device_id")
+        apart = made and device and device != made.data.get("device_id") \
+            and not f.find("get_device", device_id=device, employee_id=f.owner(p.created_by_account)[0])
+        if apart:                                 # two devices: "leave not checked yet" is not a reason for an alert
+            alerts = [r for r in alerts if r.rule_id != "R1_SAME_PERSON" or r.status == "FIRED"]
+    return case.model_copy(update={"rules": alerts, "evidence": list(f.evidence.values())}) if alerts else None
 
 
 def build_graph(f: Facts, results: list[RuleResult]) -> Graph:
@@ -93,11 +128,13 @@ def propose(f: Facts, results: list[RuleResult], verdict: Verdict, case_id: str)
     return [ProposedAction(action_id=f"A-{i}", kind=k, target=t, reason=why) for i, (k, t, why) in enumerate(ordered, 1)]
 
 
+LEAD = {"VIOLATION": "This payment breaks company rules.", "NEEDS_HUMAN": "The records can't settle this, so a person needs to look.",
+        "CLEARED": "Nothing here breaks a rule."}
+
+
 def explain(results: list[RuleResult], verdict: Verdict) -> str:
     want = {"VIOLATION": "FIRED", "NEEDS_HUMAN": "UNKNOWN", "CLEARED": "NOT_FIRED"}[verdict]
-    lead = {"VIOLATION": "This payment breaks company rules.", "NEEDS_HUMAN": "The records can't settle this, so a person needs to look.",
-            "CLEARED": "Nothing here breaks a rule."}[verdict]
-    return " ".join([lead, *(r.reason for r in results if r.status == want)])
+    return " ".join([LEAD[verdict], *(r.reason for r in results if r.status == want)])
 
 
 def close(case: Case, f: Facts) -> Case:
@@ -109,47 +146,104 @@ def close(case: Case, f: Facts) -> Case:
         actions=propose(f, results, verdict, case.case_id)))
 
 
-def run_events(payment_id: str, sandbox_id: str | None = None) -> Iterator[StepEvent]:
-    world, case, seq = open_world(sandbox_id), open_case(payment_id, sandbox_id), 0
-    f, failed = Facts(case.payment), set()
+def run_events(payment_id: str, sandbox_id: str | None = None, mode: Mode = "agent",
+               brain: Brain | None = None, notice: str = "") -> Iterator[StepEvent]:
+    """The whole investigation, one event at a time. Always ends in `done`, whatever breaks.
+    notice: something the viewer should know first, such as why there is no AI this time."""
+    world, case = open_world(sandbox_id), open_case(payment_id, sandbox_id)
+    f, failed, notes = Facts(case.payment), set(), []
+    brain = brain or Brain([] if mode == "rules_only" else None)
+    seq, graph, shown_rules, source = 0, None, {}, "live" if brain.providers else "recorded"
 
     def ev(type_, **kw):
         nonlocal seq
         seq += 1
-        return StepEvent(seq=seq, type=type_, source="recorded", **kw)
+        return StepEvent(seq=seq, type=type_, source=source, **kw)
 
-    yield ev("thought", text="Checking who really made and approved this payment.", records=list(f.evidence.values()))
-    graph, settled = None, {}
-    for _ in range(MAX_LOOKUPS):
-        step = next_lookup(f, failed)
-        if step is None:
-            break
-        tool, args = step
-        yield ev("tool_call", tool=tool, args=args, text=ASK[tool].format_map(args))
-        res = world.lookup(tool, args)
+    def look(tool, args, why):
+        nonlocal graph
+        yield ev("tool_call", tool=tool, args=args, text=why)
+        res = safe_lookup(world, tool, args)
         if not res.ok:
             failed.add(key(tool, args))
-        shown = f.add(tool, args, res)
-        yield ev("tool_result", tool=tool, records=shown,
-                 text=f"Lookup failed: {res.error}" if not res.ok else f"{len(res.records)} record(s)")
+            notes.append(f"{tool} failed: {res.error}")
+        yield ev("tool_result", tool=tool, records=f.add(tool, args, res),
+                 text=f"{len(res.records)} record(s)" if res.ok else f"Lookup failed: {res.error}")
         results = rules.evaluate(f)
         for r in results:
-            if r.status == "FIRED" and settled.get(r.rule_id) != r:
-                settled[r.rule_id] = r
+            if r.status == "FIRED" and shown_rules.get(r.rule_id) != r:
+                shown_rules[r.rule_id] = r
                 yield ev("rule", rule=r, text=r.reason)
         now = build_graph(f, results)
         if now != graph:
             graph = now
             yield ev("graph", graph=graph)
+
+    def lost_llm(e):
+        nonlocal source
+        source = "recorded"
+        return ev("thought", text=f"The AI is unavailable ({e if isinstance(e, LLMError) else type(e).__name__}). Continuing with the fixed checklist.")
+
+    try:
+        yield ev("thought", text="Checking who really created and approved this payment.", records=list(f.evidence.values()))
+        if notice:
+            yield ev("thought", text=notice)
+        while step := next_lookup(f, failed, OPENING):
+            yield from look(*step, ASK[step[0]].format_map(step[1]))
+        if source == "live":
+            try:
+                for left in range(agent.MAX_TURNS, 0, -1):
+                    turn = agent.next_turn(brain, f, rules.evaluate(f), notes, left)
+                    notes.clear()
+                    if turn["thinking"]:
+                        yield ev("thought", text=turn["thinking"])
+                    for raw in turn["lookups"]:
+                        step, problem = agent.check_lookup(f, raw)
+                        if step and key(*step) in failed:
+                            step, problem = None, "that lookup already failed"
+                        if step is None:
+                            notes.append(problem)
+                            continue
+                        yield from look(*step, " ".join(str(raw.get("reason") or "").split())[:200] or ASK[step[0]].format_map(step[1]))
+                    if turn["done"] or len(f.done) >= agent.MAX_LOOKUPS or (not turn["lookups"] and not notes):
+                        break
+            except Exception as e:                # anything odd from the LLM: the checklist still runs
+                yield lost_llm(e)
+
+        for _ in range(MAX_CHECKS):               # the verdict never depends on the LLM remembering a check
+            step = next_lookup(f, failed)
+            if step is None:
+                break
+            tool, args = step
+            yield from look(tool, args, ("Required check: " if source == "live" else "") + ASK[tool].format_map(args))
+
+        if source == "live":
+            try:
+                f.shared_login |= set(agent.read_messages(brain, f))
+            except Exception as e:                # anything odd from the LLM: the checklist still runs
+                yield lost_llm(e)
+    except Exception as e:
+        yield ev("error", text=f"The investigation stopped early ({type(e).__name__}). A person should look at this.")
+
     done = close(case, f)
     for r in done.rules:
-        if settled.get(r.rule_id) != r:
+        if shown_rules.get(r.rule_id) != r:
             yield ev("rule", rule=r, text=r.reason)
+    if source == "live":
+        try:
+            if story := agent.explain(brain, f, done.rules, done.verdict):
+                done = done.model_copy(update={"explanation": f"{LEAD[done.verdict]} {story}"})
+        except Exception as e:
+            yield lost_llm(e)
     yield ev("graph", graph=done.graph)
     yield ev("verdict", case=done, text=done.explanation)
     yield ev("done", case=done)
 
 
 def investigate(payment_id: str, sandbox_id: str | None = None, mode: Mode = "agent") -> Case:
-    # Both modes are the same until the LLM loop lands: there is no agent result to report yet.
-    return [e for e in run_events(payment_id, sandbox_id)][-1].case
+    """With REQUIRE_LLM=1, agent mode raises LLMError instead of returning a result the LLM didn't finish.
+    The evaluation needs that, so a checklist run is never counted as an agent run."""
+    last = [*run_events(payment_id, sandbox_id, mode)][-1]
+    if mode == "agent" and last.source != "live" and os.environ.get("REQUIRE_LLM") == "1":
+        raise LLMError("the AI did not complete this run")
+    return last.case

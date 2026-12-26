@@ -1,34 +1,83 @@
 """HTTP API. Owner: Dharineesh. Contract: contract/API.md. Run: uvicorn backend.app:app --reload"""
 from __future__ import annotations
 
+import threading
 import time
 import uuid
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import Body, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend import service
-from contract.models import (AccessRisk, Case, Decision, EvalReport, FraudStep, RedTeamReport,
+from backend.limits import Limits
+from backend.runs import Runs
+from contract.models import (AccessRisk, ActionResult, Case, Decision, EvalReport, FraudStep, RedTeamReport,
                              RunStarted, SandboxOptions, StepResult, SubmitResult)
 from world import open_world
 
 ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(title="TwoKeys")
-cases: dict[str, Case] = {}                       # stand-in storage: resets on restart
-runs: dict[str, str] = {}                         # run_id -> case_id
+cases: dict[str, Case] = {}                       # in memory, like runs: a restart gives a fresh demo
+runs = Runs()
+checked: set[str] = set()                         # payments already looked at for alerts
+lock = threading.RLock()
+limits = Limits()
+sandboxes: dict[str, None] = {}                   # ids we handed out, oldest first
+MAX_SANDBOXES = 200
+RESET_AFTER = 600                                 # seconds until a decided demo case can be decided again
+decided: dict[str, tuple[float, Case]] = {}       # case_id -> (when, the case as it was before the decision)
+
+
+@app.middleware("http")
+async def small_requests_only(request: Request, call_next):
+    if int(request.headers.get("content-length") or 0) > 20_000:
+        return JSONResponse({"detail": "that is too long"}, 413)
+    return await call_next(request)
+
+
+def visitor(request: Request) -> str:
+    """Who is asking, for fair sharing only. The header can be faked, so the daily and simultaneous caps don't rely on it."""
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return (forwarded or (request.client.host if request.client else "unknown"))[:64]
+
+
+def fair(what: str):
+    def check(who: str = Depends(visitor)) -> str:
+        if not limits.allow(what, who):
+            raise HTTPException(429, "That's a lot in a short time. Please try again in a few minutes.")
+        return who
+    return check
 
 
 def load_main_cases() -> None:
-    for p in open_world().list_payments():
-        cid = service.case_id_for(p.payment_id)
-        if cid not in cases:
-            cases[cid] = service.open_case(p.payment_id)
+    with lock:
+        for p in open_world().list_payments():
+            if p.payment_id not in checked:
+                case = service.triage(p.payment_id)
+                checked.add(p.payment_id)
+                if case:
+                    cases[case.case_id] = case
+
+
+def save(case: Case) -> None:
+    with lock:
+        cases[case.case_id] = case
+
+
+def reset_decided() -> None:
+    """The main demo is shared, so one visitor's decision must not end it for everyone after them."""
+    with lock:
+        for cid, (when, before) in list(decided.items()):
+            if time.monotonic() - when >= RESET_AFTER:
+                del decided[cid]
+                cases[cid] = before
 
 
 def find(case_id: str) -> Case:
     load_main_cases()
+    reset_decided()
     if case_id not in cases:
         raise HTTPException(404, "no such case")
     return cases[case_id]
@@ -42,6 +91,7 @@ def health():
 @app.get("/api/cases", response_model=list[Case])
 def list_cases():
     load_main_cases()
+    reset_decided()
     return [c for c in cases.values() if c.sandbox_id is None]
 
 
@@ -51,59 +101,94 @@ def get_case(case_id: str):
 
 
 @app.post("/api/cases/{case_id}/investigate", response_model=RunStarted)
-def start(case_id: str):
-    find(case_id)
-    run_id = uuid.uuid4().hex[:12]
-    runs[run_id] = case_id
-    return RunStarted(run_id=run_id)
+def start(case_id: str, who: str = Depends(fair("run"))):
+    with lock:
+        case = find(case_id)
+        run = runs.start(case_id, lambda: limits.investigate(case.payment.payment_id, case.sandbox_id, who), save,
+                         again=lambda: case.status in ("AWAITING_APPROVAL", "CLEARED") and limits.ai_ready())
+        if case.status == "OPEN":
+            save(case.model_copy(update={"status": "INVESTIGATING"}))
+    return RunStarted(run_id=run.run_id)
 
 
 @app.get("/api/runs/{run_id}/events")
-def events(run_id: str):
-    if run_id not in runs:
+async def events(run_id: str):
+    run = runs.by_id.get(run_id)
+    if run is None:
         raise HTTPException(404, "no such run")
-    case = find(runs[run_id])
 
-    def stream():
-        for e in service.run_events(case.payment.payment_id, case.sandbox_id):
-            if e.type == "done" and cases[case.case_id].status == "OPEN":
-                cases[case.case_id] = e.case
-            yield f"data: {e.model_dump_json()}\n\n"
-            time.sleep(0.4)
-    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+    async def lines():
+        async for e in run.stream():
+            yield f"data: {e.model_dump_json()}\n\n" if e else ": still working\n\n"
+    return StreamingResponse(lines(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/cases/{case_id}/decision", response_model=Case)
 def decide(case_id: str, d: Decision):
-    case = find(case_id)
-    if case.status != "AWAITING_APPROVAL":
-        raise HTTPException(409, f"case is {case.status}")
+    with lock:                                    # whoever changes the status first wins, so actions run once
+        case = find(case_id)
+        if case.status != "AWAITING_APPROVAL":
+            raise HTTPException(409, f"case is {case.status}")
+        if not d.approver.strip() or len(d.approver) > 100:
+            raise HTTPException(422, "enter the approver's name")
+        if d.decision == "APPROVE" and (not d.action_ids or set(d.action_ids) - {a.action_id for a in case.actions}):
+            raise HTTPException(422, "choose at least one of the proposed actions")
+        if case.sandbox_id is None:
+            decided[case_id] = (time.monotonic(), case)
+        case = case.model_copy(deep=True, update={"status": "ACTIONED" if d.decision == "APPROVE" else "REJECTED"})
+        save(case)
     if d.decision == "APPROVE":
-        world = open_world(case.sandbox_id)
         for a in case.actions:
             if a.action_id in d.action_ids:
-                a.result = world.apply_action(a.kind, a.target, a.reason)
-    case.status = "ACTIONED" if d.decision == "APPROVE" else "REJECTED"
+                if a.kind == "SEND_ALERT" and not limits.allow_alert():
+                    a.result = ActionResult(ok=False, kind=a.kind, target=a.target, detail="Not sent: the demo's hourly alert limit is reached.")
+                    continue
+                try:
+                    a.result = open_world(case.sandbox_id).apply_action(a.kind, a.target, a.reason)
+                except Exception as e:
+                    a.result = ActionResult(ok=False, kind=a.kind, target=a.target, detail=f"Failed ({type(e).__name__}). Nothing was confirmed.")
     return case
 
 
 @app.post("/api/sandbox", response_model=SandboxOptions)
-def new_sandbox():
-    return open_world("sb" + uuid.uuid4().hex[:10]).sandbox_options()
+def new_sandbox(_: str = Depends(fair("sandbox"))):
+    sid = "sb" + uuid.uuid4().hex[:10]
+    options = open_world(sid).sandbox_options().model_copy(update={"sandbox_id": sid})
+    with lock:
+        sandboxes[sid] = None
+        while len(sandboxes) > MAX_SANDBOXES:
+            old = next(iter(sandboxes))
+            del sandboxes[old]
+            gone = [c.case_id for c in cases.values() if c.sandbox_id == old]
+            runs.forget(gone)
+            for cid in gone:
+                del cases[cid]
+    return options
+
+
+def known_sandbox(sandbox_id: str) -> str:
+    """Only ids we handed out: anything else would let a visitor create companies without limit."""
+    if sandbox_id not in sandboxes:
+        raise HTTPException(404, "This practice company has expired. Start a new one.")
+    return sandbox_id
 
 
 @app.post("/api/sandbox/{sandbox_id}/steps", response_model=StepResult)
-def step(sandbox_id: str, s: FraudStep):
+def step(s: FraudStep, sandbox_id: str = Depends(known_sandbox), _: str = Depends(fair("step"))):
+    if len(s.text or "") > 1000:
+        raise HTTPException(422, "Keep messages under 1,000 characters.")
     return open_world(sandbox_id).apply_fraud_step(s)
 
 
 @app.post("/api/sandbox/{sandbox_id}/submit", response_model=SubmitResult)
-def submit(sandbox_id: str, payment_id: str = Body(embed=True)):
+def submit(sandbox_id: str = Depends(known_sandbox), payment_id: str = Body(embed=True)):
     try:
         case = service.open_case(payment_id, sandbox_id)
     except KeyError:
         raise HTTPException(404, "no such payment")
-    cases[case.case_id] = case
+    with lock:
+        cases.setdefault(case.case_id, case)
     return SubmitResult(case_id=case.case_id)
 
 
