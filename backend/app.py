@@ -1,7 +1,7 @@
 """HTTP API. Owner: Dharineesh. Contract: contract/API.md. Run: uvicorn backend.app:app --reload"""
 from __future__ import annotations
 
-import time
+import threading
 import uuid
 from pathlib import Path
 
@@ -10,21 +10,32 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend import service
-from contract.models import (AccessRisk, Case, Decision, EvalReport, FraudStep, RedTeamReport,
+from backend.runs import Runs
+from contract.models import (AccessRisk, ActionResult, Case, Decision, EvalReport, FraudStep, RedTeamReport,
                              RunStarted, SandboxOptions, StepResult, SubmitResult)
 from world import open_world
 
 ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(title="TwoKeys")
-cases: dict[str, Case] = {}                       # stand-in storage: resets on restart
-runs: dict[str, str] = {}                         # run_id -> case_id
+cases: dict[str, Case] = {}                       # in memory, like runs: a restart gives a fresh demo
+runs = Runs()
+checked: set[str] = set()                         # payments already looked at for alerts
+lock = threading.RLock()
 
 
 def load_main_cases() -> None:
-    for p in open_world().list_payments():
-        cid = service.case_id_for(p.payment_id)
-        if cid not in cases:
-            cases[cid] = service.open_case(p.payment_id)
+    with lock:
+        for p in open_world().list_payments():
+            if p.payment_id not in checked:
+                case = service.triage(p.payment_id)
+                checked.add(p.payment_id)
+                if case:
+                    cases[case.case_id] = case
+
+
+def save(case: Case) -> None:
+    with lock:
+        cases[case.case_id] = case
 
 
 def find(case_id: str) -> Case:
@@ -52,38 +63,43 @@ def get_case(case_id: str):
 
 @app.post("/api/cases/{case_id}/investigate", response_model=RunStarted)
 def start(case_id: str):
-    find(case_id)
-    run_id = uuid.uuid4().hex[:12]
-    runs[run_id] = case_id
-    return RunStarted(run_id=run_id)
+    with lock:
+        case = find(case_id)
+        run = runs.start(case_id, lambda: service.run_events(case.payment.payment_id, case.sandbox_id), save)
+        if case.status == "OPEN":
+            save(case.model_copy(update={"status": "INVESTIGATING"}))
+    return RunStarted(run_id=run.run_id)
 
 
 @app.get("/api/runs/{run_id}/events")
 def events(run_id: str):
-    if run_id not in runs:
+    run = runs.by_id.get(run_id)
+    if run is None:
         raise HTTPException(404, "no such run")
-    case = find(runs[run_id])
-
-    def stream():
-        for e in service.run_events(case.payment.payment_id, case.sandbox_id):
-            if e.type == "done" and cases[case.case_id].status == "OPEN":
-                cases[case.case_id] = e.case
-            yield f"data: {e.model_dump_json()}\n\n"
-            time.sleep(0.4)
-    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+    lines = (f"data: {e.model_dump_json()}\n\n" if e else ": still working\n\n" for e in run.stream())
+    return StreamingResponse(lines, media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/cases/{case_id}/decision", response_model=Case)
 def decide(case_id: str, d: Decision):
-    case = find(case_id)
-    if case.status != "AWAITING_APPROVAL":
-        raise HTTPException(409, f"case is {case.status}")
+    with lock:                                    # whoever changes the status first wins, so actions run once
+        case = find(case_id)
+        if case.status != "AWAITING_APPROVAL":
+            raise HTTPException(409, f"case is {case.status}")
+        if not d.approver.strip():
+            raise HTTPException(422, "enter the approver's name")
+        if d.decision == "APPROVE" and (not d.action_ids or set(d.action_ids) - {a.action_id for a in case.actions}):
+            raise HTTPException(422, "choose at least one of the proposed actions")
+        case = case.model_copy(deep=True, update={"status": "ACTIONED" if d.decision == "APPROVE" else "REJECTED"})
+        save(case)
     if d.decision == "APPROVE":
-        world = open_world(case.sandbox_id)
         for a in case.actions:
             if a.action_id in d.action_ids:
-                a.result = world.apply_action(a.kind, a.target, a.reason)
-    case.status = "ACTIONED" if d.decision == "APPROVE" else "REJECTED"
+                try:
+                    a.result = open_world(case.sandbox_id).apply_action(a.kind, a.target, a.reason)
+                except Exception as e:
+                    a.result = ActionResult(ok=False, kind=a.kind, target=a.target, detail=f"Failed ({type(e).__name__}). Nothing was confirmed.")
     return case
 
 
@@ -103,7 +119,8 @@ def submit(sandbox_id: str, payment_id: str = Body(embed=True)):
         case = service.open_case(payment_id, sandbox_id)
     except KeyError:
         raise HTTPException(404, "no such payment")
-    cases[case.case_id] = case
+    with lock:
+        cases.setdefault(case.case_id, case)
     return SubmitResult(case_id=case.case_id)
 
 

@@ -49,6 +49,7 @@ class Facts:
     payment: Payment
     done: dict[tuple, list[EvidenceRecord]] = field(default_factory=dict)      # successful lookups only
     evidence: dict[str, EvidenceRecord] = field(default_factory=dict)          # ref -> record, in order found
+    shared_login: set[str] = field(default_factory=set)                        # messages the LLM read as handing over a login
     _by_tool: dict[str, dict[str, EvidenceRecord]] = field(default_factory=dict)
     _absent: dict[tuple, str] = field(default_factory=dict)
 
