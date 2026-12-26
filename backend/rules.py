@@ -88,11 +88,18 @@ def same_person(f: Facts) -> RuleResult:
             if r.ref in f.shared_login or shares_login(str(r.data.get("text", "")))]
     leave_known = bool(leave) or f.looked("get_leave", employee_id=approver, date=today)
 
+    # a colleague's own laptop is not a finance desk: being in the building doesn't explain it
+    personal = next((d for r in makers for d in f.find("get_device", device_id=r.data["device_id"], shared=False)), None)
+
     if shared:
         where = f"{a_name}'s approval came from {device}, the device {m_name} was using"
         away = leave + gave
         if present and away:
             return _r(rid, "UNKNOWN", f"{where}. The records disagree about whether {a_name} was there.", base + away + present)
+        if present and personal:
+            return _r(rid, "UNKNOWN", f"{where}. That is {f.name(personal.data.get('employee_id'))}'s own computer, not a shared one. "
+                                      f"{a_name} was in the office that day, so ask {a_name} whether they approved this.",
+                      base + [personal.ref] + present + [r.ref for r in others])
         if present:
             return _r(rid, "NOT_FIRED", f"{where}, but {a_name} had entered the office before approving, and nothing "
                                         "suggests a borrowed login. Sharing a device is not a violation.", base + present)
@@ -115,10 +122,10 @@ def same_person(f: Facts) -> RuleResult:
             return _r(rid, "FIRED", f"{where}, and there is no record of {a_name} entering the office that day.", base + door_refs)
         return _r(rid, "UNKNOWN", f"{where}. We still need to know whether {a_name} was there.", base)
 
-    if makers and (leave or gave or not present):         # a later login elsewhere must not hide this one
+    if makers and (leave or gave or not present or personal):         # a later login elsewhere must not hide this one
         return _r(rid, "UNKNOWN", f"{p.approved_by_account} was also used on {makers[0].data['device_id']}, {m_name}'s device, in the "
                                   f"hours before the approval, and the records don't settle whether that was {a_name}.",
-                  base + [r.ref for r in makers] + leave + gave + door_refs)
+                  base + [r.ref for r in makers] + leave + gave + door_refs + ([personal.ref] if personal else []))
     if gave and not present:
         return _r(rid, "UNKNOWN", f"The devices differ, but {a_name} had shared a login with {m_name}.", base + gave + leave)
     if leave and not f.looked("search_messages"):

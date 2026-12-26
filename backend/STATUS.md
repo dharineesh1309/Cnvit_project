@@ -20,7 +20,7 @@ Sanjay, the rules read these exact keys in `EvidenceRecord.data`. Everything mat
 | `get_employee` | `employee_id`, `name`, **`role`**, `exit_date` (`None` = still here; leave the key out only if unknown) |
 | `get_account` | `account_id`, `employee_id`, `active`, `rights` |
 | `get_logins` | `account_id`, `device_id`, `at` |
-| `get_device` | `device_id`, `employee_id`, `recent_accounts` |
+| `get_device` | `device_id`, `employee_id`, `recent_accounts`, **`shared`** (`True` for a desk several people use, `False` for someone's own laptop) |
 | `get_leave` | `employee_id`, `start`, `end` |
 | `get_door_access` | `employee_id`, `at`, **`direction`** (`IN`/`OUT`, optional) |
 | `get_vendor_changes` | `vendor_id`, `account_id`, `field` (contains `bank` for bank details), `at`, **`verified`** (`True`/`False`) |
@@ -59,6 +59,9 @@ A missing key gives `UNKNOWN`, which turns the case into `NEEDS_HUMAN`.
 - We attacked our own rules and closed two ways through. Using a borrowed login and then signing in once on the owner's own laptop,
   and splitting one payment into several under the limit, both went from `CLEARED` to `NEEDS_HUMAN`. Tests cover both, and none of
   the 58 innocent payments in Sanjay's draft company changed verdict.
+
+- Being in the office no longer explains a login on a colleague's own laptop: that goes to a person. A shared desk is still cleared.
+  This needs `shared` on `get_device` records. Without it, any device counts as shared.
 
 **Known gaps:**
 - Splitting is only noticed when one account makes all the parts for one supplier within 72 hours.

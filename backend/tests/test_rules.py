@@ -139,6 +139,21 @@ def test_a_later_login_elsewhere_does_not_hide_the_borrowed_one():
     assert hidden().verdict() == "CLEARED"                                                 # he was in: nothing odd
 
 
+def test_someones_own_laptop_is_not_a_shared_desk():
+    def at(shared, c=None):
+        c = c or Company().shared_laptop()                                                 # Vikram is in the office
+        c.rows["get_device"][0]["shared"] = shared
+        return c
+    assert at(True).verdict() == "CLEARED"
+    assert at(False).verdict() == "NEEDS_HUMAN"
+    assert at(False).vikram_absent().on_leave().check(R1) == "FIRED"                       # stronger evidence still wins
+    assert at(True).vikram_absent().on_leave().check(R1) == "FIRED"
+    hidden = Company()
+    hidden.rows["get_logins"].insert(1, dict(account_id="vikram", device_id="LT-1", at=t("10:20")))
+    assert at(False, hidden).check(R1) == "UNKNOWN"
+    assert at(False, Company()).verdict() == "CLEARED"                                     # each on their own laptop
+
+
 def test_two_logins_at_the_same_moment_are_not_guessed_between():
     c = Company().vikram_absent().on_leave()
     c.rows["get_logins"].insert(1, dict(account_id="vikram", device_id="LT-1", at=t("10:40")))
