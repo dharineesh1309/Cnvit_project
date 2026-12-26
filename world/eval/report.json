@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T18:45:06.022217+05:30",
+  "generated_at": "2026-12-26T19:38:52.728615+05:30",
   "rows": [
     {
       "label": "Borrowed manager login from Ravi's laptop while Meena was away",
@@ -140,8 +140,50 @@
       "expected": "NEEDS_HUMAN",
       "rules_only": "NEEDS_HUMAN",
       "agent": "NEEDS_HUMAN"
+    },
+    {
+      "label": "Hinglish message leaves a session open for the maker, though the approver was in the office",
+      "payment_id": "P-26",
+      "expected": "NEEDS_HUMAN",
+      "rules_only": "CLEARED",
+      "agent": "NEEDS_HUMAN"
+    },
+    {
+      "label": "Tamil message leaves an unlocked laptop for the maker on a leave day",
+      "payment_id": "P-29",
+      "expected": "NEEDS_HUMAN",
+      "rules_only": "CLEARED",
+      "agent": "NEEDS_HUMAN"
+    },
+    {
+      "label": "Hinglish message asks the maker to open a spreadsheet, not a login",
+      "payment_id": "P-30",
+      "expected": "CLEARED",
+      "rules_only": "CLEARED",
+      "agent": "CLEARED"
+    },
+    {
+      "label": "Hinglish message refuses to share a password",
+      "payment_id": "P-34",
+      "expected": "CLEARED",
+      "rules_only": "CLEARED",
+      "agent": "CLEARED"
+    },
+    {
+      "label": "Shared desk, and the approver's door card did not register",
+      "payment_id": "P-41",
+      "expected": "NEEDS_HUMAN",
+      "rules_only": "NEEDS_HUMAN",
+      "agent": "NEEDS_HUMAN"
+    },
+    {
+      "label": "Handover message names a colleague who then approved with their own login",
+      "payment_id": "P-47",
+      "expected": "CLEARED",
+      "rules_only": "CLEARED",
+      "agent": "CLEARED"
     }
   ],
-  "rules_only_correct": 20,
-  "agent_correct": 20
+  "rules_only_correct": 24,
+  "agent_correct": 26
 }

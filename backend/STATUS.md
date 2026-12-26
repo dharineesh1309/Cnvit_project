@@ -69,6 +69,12 @@ A missing key gives `UNKNOWN`, which turns the case into `NEEDS_HUMAN`.
   minute per model; Groq allows 8,000 tokens a minute (3 to 4 of our calls) and 100 calls a day per model. The order can be changed with
   `GEMINI_MODELS` and `GROQ_MODELS`.
 
+- The AI reads messages one by one: plain English first, then "would this put the other person inside the sender's access?". If the
+  first model finds nothing, a second one reads too. We added this after the same Hinglish message was caught in the exam and missed
+  in the app, depending on which model was free. On 10 messages it had never seen, the AI judged 8 correctly and the checklist 6. Both
+  misses were messages the search never found, so it now uses parts of words. That last change has not been tried on new messages.
+
 **Known gaps:**
+- Messages are found by words first, so a handover that uses none of them is still missed.
 - Splitting is only noticed when one account makes all the parts for one supplier within 72 hours.
 - An approval from the approver's own laptop while they were on leave is cleared if nothing else is odd, because people do approve from home.

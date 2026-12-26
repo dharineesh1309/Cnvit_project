@@ -2,9 +2,9 @@
 
 **Done:** In progress: SQLite-backed first borrowed-login case with nine read-only lookups, private sandbox, create/approve steps and simulated actions. Seed expanded to 25 employees, 30 accounts, 25 devices, 12 suppliers, 60 payments and two weeks of activity. Borrowed login, leaver account and innocent shared desk have focused rule checks.
 
-**Doing now:** Small fraud-step time-bound fix; live agent evaluation waits for a working API key.
+**Doing now:** Next is `access_risks` (Stage 2, part B).
 
-**Needs from others:** Sanjay's approval before pushing this branch. A working AI key when he is ready for the live exam; the configured Gemini key returned HTTP 401, so no agent score is reported.
+**Needs from others:** -
 
 **Changed from the brief** (what, why it is stronger, how it was checked): First slice includes the nine lookup shapes and create/approve sandbox path alongside the story, so the existing contract journey can run against SQLite. The seed upgrades existing databases in place, preserving recorded actions as the demo grows. Checked with contract, focused world, and full pytest runs.
 
@@ -17,3 +17,7 @@
 **Requested consistency fixes:** Every device lookup now includes `shared`, with only LT-12 true; the second shared-desk story uses LT-12 too. Sandbox steps advance a persisted five-minute clock, and time comparisons normalize to IST. The sandbox cap is 250; SQLite connections close before eviction. Concurrent payment creation uses BEGIN IMMEDIATE. The exam-label test checks labels and payment presence without asserting rule agreement. Checked with focused world tests and the full suite.
 
 **Time-bound fix:** Fraud steps with `at` in year 1 or 9999 now return `ok=False` without writing a payment; overflow during time conversion or clock advance is also rejected. Checked with a focused regression test.
+
+**Trick and messy cases:** (finished by Dharineesh on `hotfix/messy-evidence` while Sanjay's agent was out of usage; the trick cases are Sanjay's idea from 954980b.) A payment note and a message give the AI orders. Six more exam cases use Hinglish and Tamil messages, a nickname, a handover and a door card that failed, which makes 26. Labels were committed before the first scored run.
+
+**No hints in records:** summaries now repeat what the system recorded ("meena.i signed in on LT-09"), never what it means ("approved from her own laptop while away"). Please keep new records that way, or the exam is not fair. Reseeding refreshes old summaries and keeps locks and holds.

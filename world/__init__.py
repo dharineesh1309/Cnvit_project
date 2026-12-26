@@ -45,7 +45,7 @@ def _open_world_locked(sandbox_id: str | None) -> "SqliteWorld":
     else:
         with closing(sqlite3.connect(path)) as db:
             with db:
-                if db.execute("PRAGMA user_version").fetchone()[0] < 10:
+                if db.execute("PRAGMA user_version").fetchone()[0] < 11:
                     seed(db)
     if created and sandbox_id is not None:
         sandboxes = sorted(DATA.glob("sandbox_*.sqlite"), key=lambda p: p.stat().st_mtime)
