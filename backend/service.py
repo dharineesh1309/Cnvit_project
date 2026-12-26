@@ -147,8 +147,9 @@ def close(case: Case, f: Facts) -> Case:
 
 
 def run_events(payment_id: str, sandbox_id: str | None = None, mode: Mode = "agent",
-               brain: Brain | None = None) -> Iterator[StepEvent]:
-    """The whole investigation, one event at a time. Always ends in `done`, whatever breaks."""
+               brain: Brain | None = None, notice: str = "") -> Iterator[StepEvent]:
+    """The whole investigation, one event at a time. Always ends in `done`, whatever breaks.
+    notice: something the viewer should know first, such as why there is no AI this time."""
     world, case = open_world(sandbox_id), open_case(payment_id, sandbox_id)
     f, failed, notes = Facts(case.payment), set(), []
     brain = brain or Brain([] if mode == "rules_only" else None)
@@ -185,6 +186,8 @@ def run_events(payment_id: str, sandbox_id: str | None = None, mode: Mode = "age
 
     try:
         yield ev("thought", text="Checking who really created and approved this payment.", records=list(f.evidence.values()))
+        if notice:
+            yield ev("thought", text=notice)
         while step := next_lookup(f, failed, OPENING):
             yield from look(*step, ASK[step[0]].format_map(step[1]))
         if source == "live":

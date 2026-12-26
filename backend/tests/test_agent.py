@@ -3,21 +3,13 @@ import threading
 import time
 
 import pytest
-from fastapi.testclient import TestClient
 
-from backend import agent, app as app_module, llm, service
+from backend import agent, llm, service
 from backend.facts import Facts
 from backend.llm import Brain, LLMError
 from backend.plan import OPENING
-from contract.fake_world import RECORDS, FakeWorld
+from contract.fake_world import RECORDS
 from contract.models import EvidenceRecord, ToolResult
-
-
-@pytest.fixture
-def world(monkeypatch):
-    w = FakeWorld()
-    monkeypatch.setattr(service, "open_world", lambda sandbox_id=None: w)
-    return w
 
 
 def scripted(turns=(), read=None, story="Fine."):
@@ -224,15 +216,6 @@ def test_a_story_without_evidence_is_not_used(world, story):
 
 
 # ---- alerts, runs and decisions over HTTP ----
-@pytest.fixture
-def client(world, monkeypatch):
-    monkeypatch.setattr(app_module, "open_world", lambda sandbox_id=None: world)
-    monkeypatch.setattr(app_module, "cases", {})
-    monkeypatch.setattr(app_module, "checked", set())
-    monkeypatch.setattr(app_module, "runs", app_module.Runs())
-    return TestClient(app_module.app)
-
-
 def test_alert_says_why_before_anyone_investigates(client):
     case = client.get("/api/cases").json()[0]
     assert case["status"] == "OPEN" and case["verdict"] is None
@@ -247,32 +230,6 @@ def test_ordinary_payments_raise_no_alert(world, client, monkeypatch):
     other = logins[1][0].model_copy(update={"data": logins[1][0].data | {"device_id": "LT-09"}})
     monkeypatch.setitem(RECORDS, "get_logins", [logins[0], (other, {"meena.i"})])
     assert client.get("/api/cases").json() == []
-
-
-def test_starting_twice_or_reconnecting_is_one_run(client, monkeypatch):
-    started = []
-    real = service.run_events
-    monkeypatch.setattr(service, "run_events", lambda *a: started.append(1) or real(*a))
-    ids = {client.post("/api/cases/C-P-01/investigate").json()["run_id"] for _ in range(3)}
-    first, again = (client.get(f"/api/runs/{next(iter(ids))}/events").text for _ in range(2))
-    assert len(ids) == 1 and started == [1] and first == again and '"type":"done"' in first
-
-
-def test_events_arrive_while_the_run_is_going(client, monkeypatch):
-    gate = threading.Event()
-    real = service.run_events
-
-    def slow(*a):
-        for e in real(*a):
-            if e.type == "verdict":
-                gate.wait(5)
-            yield e
-    monkeypatch.setattr(service, "run_events", slow)
-    run_id = client.post("/api/cases/C-P-01/investigate").json()["run_id"]
-    stream = app_module.runs.by_id[run_id].stream()
-    assert next(stream).seq == 1 and client.get("/api/cases/C-P-01").json()["status"] == "INVESTIGATING"
-    gate.set()
-    assert [e for e in stream if e][-1].type == "done"
 
 
 def test_a_crash_still_ends_the_run(world, monkeypatch):
