@@ -10,7 +10,7 @@ from typing import Any, Iterator, Optional
 from backend.facts import Facts, day, key, when
 
 # People rarely write "login" when they hand one over, least of all in Hinglish or Tamil: "mera khula hai, tu hi approve kar dena".
-MESSAGE_WORDS = "login password credentials id otp pin account approve system laptop"      # the search uses at most 10
+MESSAGE_WORDS = "log pass otp pin id lock account laptop system approv"      # parts of words, so "log" finds "logged in"; at most 10
 
 
 def _wanted(f: Facts) -> Iterator[tuple[str, dict[str, Any]]]:

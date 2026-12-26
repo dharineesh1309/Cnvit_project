@@ -209,8 +209,10 @@ def hinted(world, monkeypatch):
 
 
 @pytest.mark.parametrize("pick,cited", [
-    ({"ref": "message:M-01", "quote": "mera wala khol ke kar dena"}, True), ({"ref": "message:M-01", "quote": "use my password"}, False),
-    ({"ref": "message:M-01", "quote": ""}, False), ({"ref": "message:M-77", "quote": "mera wala"}, False)])
+    ({"ref": "message:M-01", "hands_over": True, "quote": "mera wala khol ke kar dena"}, True),
+    ({"ref": "message:M-01", "hands_over": False, "quote": "mera wala khol ke kar dena"}, False),
+    ({"ref": "message:M-01", "hands_over": True, "quote": "use my password"}, False),
+    ({"ref": "message:M-01", "hands_over": True, "quote": ""}, False), ({"ref": "message:M-77", "hands_over": True, "quote": "mera wala"}, False)])
 def test_hinted_login_needs_an_exact_quote(hinted, pick, cited):
     r1 = next(r for r in run(scripted(read=[pick]))[1].rules if r.rule_id == "R1_SAME_PERSON")
     assert ("message:M-01" in r1.refs) is cited and r1.status == "FIRED"      # leave already shows it either way
@@ -278,3 +280,23 @@ def test_actions_run_once_and_only_the_chosen_ones(client, world, monkeypatch):
         url, json={"decision": "APPROVE", "approver": "Asha", "action_ids": ["A-1"]}).status_code)) for _ in range(4)]
     [x.start() for x in ts], [x.join() for x in ts]
     assert sorted(codes) == [200, 409, 409, 409] and done == ["HOLD_PAYMENT"]
+
+
+def reading_facts(world):
+    f = Facts(world.get_payment("P-01"))
+    for tool, args in (("get_account", {"account_id": "ravi.k"}), ("get_account", {"account_id": "meena.i"}),
+                       ("search_messages", {"query": "login", "employee_id": "E-02"})):
+        f.add(tool, args, world.lookup(tool, args))
+    return f
+
+
+def test_a_second_model_reads_when_the_first_finds_nothing(world):
+    f = reading_facts(world)
+    m = f.find("search_messages", sender_id="E-02", recipient_id="E-01")[0]
+    blind = lambda *a: {"messages": []}  # noqa: E731
+    sharp = lambda *a: {"messages": [{"ref": m.ref, "hands_over": True, "quote": m.data["text"]}]}  # noqa: E731
+
+    def broken(*a):
+        raise LLMError("down")
+    assert agent.read_messages(Brain([blind, sharp]), f) == [m.ref]
+    assert agent.read_messages(Brain([blind, broken]), f) == []
