@@ -2,7 +2,7 @@
 
 **Done:**
 - The four rules (`rules.py`), with alerts raised from login, HR, supplier and payment records.
-- The AI investigator (`agent.py`): Gemini Flash-Lite, then Groq. It chooses where to look, code checks every request, runs any
+- The AI investigator (`agent.py`): two Gemini models, then three on Groq. It chooses where to look, code checks every request, runs any
   required check it skipped, and the rules give the verdict. Without a key it runs the fixed checklist, labelled `recorded`.
 - One run per case: reconnecting or pressing twice joins the same run. Actions run once, only after approval.
 - Public demo limits (`limits.py`): 15 AI runs per visitor in 10 minutes, 3 AI runs at once, 400 AI calls a day, 20 alerts an hour.
@@ -64,6 +64,10 @@ A missing key gives `UNKNOWN`, which turns the case into `NEEDS_HUMAN`.
   This needs `shared` on `get_device` records. Without it, any device counts as shared.
 - "A login isn't a person" now holds in every sentence we show: "Asha's login approved it", never "Asha approved it". The AI is told so,
   and code corrects its text if it slips.
+
+- Free AI limits are counted per model, so a busy model hands over to the next of five. Measured on our keys: Gemini allows 15 calls a
+  minute per model; Groq allows 8,000 tokens a minute (3 to 4 of our calls) and 100 calls a day per model. The order can be changed with
+  `GEMINI_MODELS` and `GROQ_MODELS`.
 
 **Known gaps:**
 - Splitting is only noticed when one account makes all the parts for one supplier within 72 hours.
