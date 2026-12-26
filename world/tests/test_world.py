@@ -185,3 +185,13 @@ def test_sandbox_eviction_keeps_the_newest_and_default_limit_is_250(tmp_path, mo
     assert not (tmp_path / "sandbox_one.sqlite").exists()
     assert (tmp_path / "sandbox_two.sqlite").exists()
     assert (tmp_path / "sandbox_three.sqlite").exists()
+
+
+def test_extreme_fraud_step_times_fail_without_writing():
+    w = open_world("t" + uuid.uuid4().hex)
+    before = len(w.list_payments())
+    for at in ("0001-01-01T00:00:00+05:30", "9999-12-31T23:59:00+05:30"):
+        result = w.apply_fraud_step(FraudStep(kind="CREATE_PAYMENT", person_id="E-01",
+            as_account="ravi.k", device_id="LT-07", vendor_id="V-01", amount=100, at=at))
+        assert not result.ok and "time" in result.detail
+    assert len(w.list_payments()) == before
