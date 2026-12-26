@@ -2,16 +2,7 @@ import pytest
 
 from backend import service
 from backend.facts import Facts
-from contract.fake_world import FakeWorld
 from contract.models import ToolResult
-
-
-@pytest.fixture
-def world(monkeypatch):
-    """These tests pin the borrowed-login story, so they use the stand-in company whatever world/ becomes."""
-    w = FakeWorld()
-    monkeypatch.setattr(service, "open_world", lambda sandbox_id=None: w)
-    return w
 
 
 def test_unknown_payment(world):

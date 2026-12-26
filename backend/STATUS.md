@@ -4,9 +4,12 @@
 - The four rules (`rules.py`), with alerts raised from login, HR, supplier and payment records.
 - The AI investigator (`agent.py`): Gemini Flash-Lite, then Groq. It chooses where to look, code checks every request, runs any
   required check it skipped, and the rules give the verdict. Without a key it runs the fixed checklist, labelled `recorded`.
-- One run per case: reconnecting or pressing twice replays the same run. Actions run once, only after approval.
+- One run per case: reconnecting or pressing twice joins the same run. Actions run once, only after approval.
+- Public demo limits (`limits.py`): 15 AI runs per visitor in 10 minutes, 3 AI runs at once, 400 AI calls a day, 20 alerts an hour.
+  Past an AI limit the fixed checklist runs instead and says why, so nobody is locked out.
+- The main demo is shared, so a decided case can be decided again after 10 minutes.
 
-**Doing now:** limits for the public demo (runs per visitor, simultaneous runs, daily AI budget).
+**Doing now:** checking the full journey as `world/` and `frontend/` arrive, and tuning the investigation on real cases.
 
 **Needs from others:**
 
@@ -36,7 +39,11 @@ For Giri:
   reveal them one by one on screen.
 - `GET /api/cases` lists only payments that raised an alert. Before investigation, `rules` holds the reasons for the alert.
 - The decision call returns 422 if the approver's name is blank or no action is chosen. References appear in explanations as `[login:L-02]`.
-- The app needs exactly **one** server process, because runs are kept in memory.
+- The app needs exactly **one** server process, because runs are kept in memory. A restart gives a fresh demo.
+- Opening a finished investigation again replays it at once, labelled `recorded`. Pace it on screen.
+- Show the `detail` text from errors: 404 means the practice company expired, 429 means too many tries, 413 and 422 mean bad input.
+- On the host, set `GEMINI_API_KEY` and `GROQ_API_KEY`. Limits can be changed there too: `AI_CALLS_PER_DAY`, `AI_RUNS_AT_ONCE`,
+  `AI_RUNS_PER_VISITOR`, `ALERTS_PER_HOUR`.
 
 A missing key gives `UNKNOWN`, which turns the case into `NEEDS_HUMAN`.
 
