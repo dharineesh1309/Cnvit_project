@@ -8,6 +8,8 @@
 
 **Changed from the brief** (what, why it is stronger, how it was checked): First slice includes the nine lookup shapes and create/approve sandbox path alongside the story, so the existing contract journey can run against SQLite. The seed upgrades existing databases in place, preserving recorded actions as the demo grows. Checked with contract, focused world, and full pytest runs.
 
+**Evaluation runner:** In progress: writes EvalReport only after every agent run completes, checkpoints a partial run for a later retry, and uses REQUIRE_LLM=1 so a recorded fallback is never counted. A no-result report has generated_at=null. A finished run deletes its checkpoint, and edits to the cases, backend Python files, world/__init__.py or world/seed.py invalidate a partial run. Resume and reset behavior are covered by tests.
+
 **Must work follow-on:** All four fraud moves now write login and system traces, reject unknown or locked accounts and missing rights, and never expose hidden actor identity. Approved alerts use Slack when configured, with a three-second timeout, generic errors, and one-time delivery; otherwise they are explicitly simulated. Checked with focused world tests.
 
 **Exam labels:** In progress: 20 story-labelled payments (9 violations covering all four rules, 8 innocent including suspicious lookalikes, 3 missing-evidence cases). Labels live only in eval/cases.json. Linked records were checked with a fresh sandbox and rules-only investigation; the labels were not changed to fit its verdicts.
