@@ -1,0 +1,22 @@
+[
+  {"payment_id": "P-01", "expected": "VIOLATION", "label": "Borrowed manager login from Ravi's laptop while Meena was away"},
+  {"payment_id": "P-02", "expected": "VIOLATION", "label": "Active account created payment after Arun's exit"},
+  {"payment_id": "P-03", "expected": "CLEARED", "label": "Asha and Kabir shared a desk device but both swiped into the office"},
+  {"payment_id": "P-04", "expected": "VIOLATION", "label": "Supplier bank change was not independently verified before payment"},
+  {"payment_id": "P-05", "expected": "VIOLATION", "label": "High-value payment was approved by a junior employee"},
+  {"payment_id": "P-06", "expected": "VIOLATION", "label": "One account both created and approved the payment"},
+  {"payment_id": "P-07", "expected": "VIOLATION", "label": "Payment maker also changed this supplier's bank details shortly before paying"},
+  {"payment_id": "P-08", "expected": "VIOLATION", "label": "An ex-employee's account approved a payment after exit"},
+  {"payment_id": "P-09", "expected": "VIOLATION", "label": "High-value payment went ahead without a senior approver"},
+  {"payment_id": "P-10", "expected": "VIOLATION", "label": "Second borrowed login from a maker's device while its owner was absent"},
+  {"payment_id": "P-11", "expected": "CLEARED", "label": "Recent bank update had independent verification"},
+  {"payment_id": "P-12", "expected": "CLEARED", "label": "Two employees shared the finance desk with separate office entries"},
+  {"payment_id": "P-13", "expected": "CLEARED", "label": "Approver was on leave but used their own device"},
+  {"payment_id": "P-14", "expected": "CLEARED", "label": "Employee acted on their final working day"},
+  {"payment_id": "P-15", "expected": "CLEARED", "label": "Unverified bank change was older than the 72-hour window"},
+  {"payment_id": "P-16", "expected": "CLEARED", "label": "A message mentioning a login explicitly refused password sharing"},
+  {"payment_id": "P-17", "expected": "CLEARED", "label": "Unusual but permitted amount remained below the senior approval threshold"},
+  {"payment_id": "P-18", "expected": "NEEDS_HUMAN", "label": "Approver's HR role is missing"},
+  {"payment_id": "P-19", "expected": "NEEDS_HUMAN", "label": "Approval has no corresponding login session"},
+  {"payment_id": "P-20", "expected": "NEEDS_HUMAN", "label": "Recent bank change has no verification record"}
+]
