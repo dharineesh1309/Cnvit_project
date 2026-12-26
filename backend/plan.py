@@ -43,5 +43,8 @@ def _wanted(f: Facts) -> Iterator[tuple[str, dict[str, Any]]]:
                 yield "get_employee", {"employee_id": owner}
 
 
-def next_lookup(f: Facts, failed: set[tuple]) -> Optional[tuple[str, dict[str, Any]]]:
-    return next(((t, a) for t, a in _wanted(f) if key(t, a) not in f.done and key(t, a) not in failed), None)
+OPENING = ("get_account", "get_logins", "get_employee")     # who acted, and from where: every case starts here
+
+
+def next_lookup(f: Facts, failed: set[tuple], only: tuple = ()) -> Optional[tuple[str, dict[str, Any]]]:
+    return next(((t, a) for t, a in _wanted(f) if (not only or t in only) and key(t, a) not in f.done and key(t, a) not in failed), None)
