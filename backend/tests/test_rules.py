@@ -31,7 +31,7 @@ class Company:
             "get_leave": [], "search_messages": [], "get_vendor_changes": [],
             "get_door_access": [dict(employee_id="E1", at=t("09:30")), dict(employee_id="E2", at=t("09:35"))],
             "get_approval_policy": [dict(limit=2500000, role="Finance Manager"), dict(limit=10000000, role="CFO")]}
-        self.skip = set()
+        self.skip, self.batch = set(), []
 
     def shared_laptop(self):
         self.rows["get_logins"][1]["device_id"] = "LT-1"
@@ -54,7 +54,7 @@ class Company:
         return self
 
     def facts(self) -> Facts:
-        f = Facts(self.payment)
+        f = Facts(self.payment, self.batch)
         asked = {"get_account": "account_id", "get_employee": "employee_id", "get_logins": "account_id",
                  "get_device": "device_id", "get_leave": "employee_id", "get_door_access": "employee_id"}
         ids = {"account_id": ["asha", "vikram", "dev"], "employee_id": ["E1", "E2", "E3"], "device_id": ["LT-1", "LT-2"]}
@@ -129,6 +129,22 @@ def test_door_entry_must_come_before_the_approval_and_still_hold():
     assert c.check(R1) == "FIRED"
 
 
+def test_a_later_login_elsewhere_does_not_hide_the_borrowed_one():
+    def hidden():
+        c = Company()                                                                      # Vikram's login, then his own laptop
+        c.rows["get_logins"].insert(1, dict(account_id="vikram", device_id="LT-1", at=t("10:20")))
+        return c
+    assert hidden().vikram_absent().check(R1) == "UNKNOWN"
+    assert hidden().on_leave().check(R1) == "UNKNOWN"
+    assert hidden().verdict() == "CLEARED"                                                 # he was in: nothing odd
+
+
+def test_two_logins_at_the_same_moment_are_not_guessed_between():
+    c = Company().vikram_absent().on_leave()
+    c.rows["get_logins"].insert(1, dict(account_id="vikram", device_id="LT-1", at=t("10:40")))
+    assert c.check(R1) == "UNKNOWN"
+
+
 def test_separate_devices():
     assert Company().vikram_absent().on_leave().check(R1) == "NOT_FIRED"                   # approved from their own laptop
     assert Company().vikram_absent().says("here is my password: x").check(R1) == "UNKNOWN"
@@ -193,6 +209,17 @@ def test_exit_date_not_recorded_is_not_the_same_as_still_here():
     (2500001, None, "UNKNOWN")])
 def test_senior_approval(amount, role, expected):
     c = Company(amount=amount)
+    c.rows["get_employee"][1]["role"] = role
+    assert c.check(R3) == expected
+
+
+@pytest.mark.parametrize("amounts,role,expected", [
+    ([2000000, 2000000], "Clerk", "UNKNOWN"), ([2000000, 500000], "Clerk", "NOT_FIRED"),
+    ([2000000, 2000000], "Finance Manager", "NOT_FIRED"), ([6000000, 6000000], "Finance Manager", "UNKNOWN"),
+    ([3000000, 2000000], "Clerk", "FIRED")])
+def test_split_payments(amounts, role, expected):
+    c = Company(amount=amounts[0])
+    c.batch = [c.payment.model_copy(update={"payment_id": f"P-9{i}", "amount": a}) for i, a in enumerate(amounts[1:])]
     c.rows["get_employee"][1]["role"] = role
     assert c.check(R3) == expected
 

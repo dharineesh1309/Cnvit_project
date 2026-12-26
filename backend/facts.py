@@ -40,6 +40,12 @@ def day(t: datetime) -> str:
     return t.astimezone(IST).date().isoformat()
 
 
+def payment_record(p: Payment) -> EvidenceRecord:
+    approved = f", approved by {p.approved_by_account}" if p.approved_by_account else ", not approved in the system"
+    return EvidenceRecord(ref=f"payment:{p.payment_id}", system="PAYMENTS", data=p.model_dump() | {"at": p.approved_at or p.created_at},
+                          summary=f"INR {p.amount:,} to {p.vendor_name}: created by {p.created_by_account}{approved}.")
+
+
 def key(tool: str, args: dict[str, Any]) -> tuple:
     return (tool, *sorted((k, str(v)) for k, v in args.items()))
 
@@ -47,6 +53,7 @@ def key(tool: str, args: dict[str, Any]) -> tuple:
 @dataclass
 class Facts:
     payment: Payment
+    batch: list[Payment] = field(default_factory=list)                         # same maker, same supplier, close in time
     done: dict[tuple, list[EvidenceRecord]] = field(default_factory=dict)      # successful lookups only
     evidence: dict[str, EvidenceRecord] = field(default_factory=dict)          # ref -> record, in order found
     shared_login: set[str] = field(default_factory=set)                        # messages the LLM read as handing over a login
@@ -54,12 +61,10 @@ class Facts:
     _absent: dict[tuple, str] = field(default_factory=dict)
 
     def __post_init__(self):
-        p = self.payment
-        approved = f", approved by {p.approved_by_account}" if p.approved_by_account else ", not approved in the system"
-        self.payment_ref = f"payment:{p.payment_id}"
-        self.evidence[self.payment_ref] = EvidenceRecord(
-            ref=self.payment_ref, system="PAYMENTS", data=p.model_dump() | {"at": p.approved_at or p.created_at},
-            summary=f"INR {p.amount:,} to {p.vendor_name}: created by {p.created_by_account}{approved}.")
+        self.payment_ref = f"payment:{self.payment.payment_id}"
+        for p in (self.payment, *self.batch):
+            r = payment_record(p)
+            self.evidence[r.ref] = r
 
     def add(self, tool: str, args: dict[str, Any], result: ToolResult) -> list[EvidenceRecord]:
         """Store a lookup. Returns the records to show, including a "found nothing" record."""
@@ -105,10 +110,12 @@ class Facts:
         e = self.employee(employee_id)
         return str((e and e.data.get("name")) or employee_id or "unknown person")
 
+    def sessions(self, account_id: Optional[str], at: Optional[datetime]) -> list[EvidenceRecord]:
+        """The account's logins in the 12 hours before an action, latest first."""
+        logins = [(when(r.data.get("at")), r) for r in self.find("get_logins", account_id=account_id)] if at else []
+        return [r for t, r in sorted((x for x in logins if x[0] and at - timedelta(hours=12) <= x[0] <= at),
+                                     key=lambda x: x[0], reverse=True)]
+
     def session(self, account_id: Optional[str], at: Optional[datetime]) -> Optional[EvidenceRecord]:
-        """The login behind an action: the account's latest one in the 12 hours before it."""
-        if not at:
-            return None
-        logins = [(when(r.data.get("at")), r) for r in self.find("get_logins", account_id=account_id)]
-        logins = [(t, r) for t, r in logins if t and at - timedelta(hours=12) <= t <= at]
-        return max(logins, key=lambda x: x[0])[1] if logins else None
+        """The login behind an action: the latest one before it."""
+        return next(iter(self.sessions(account_id, at)), None)
