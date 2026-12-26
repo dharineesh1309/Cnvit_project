@@ -20,7 +20,9 @@ def seed(db: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS evidence_lookup ON evidence(tool, employee_id, account_id, device_id, vendor_id, at);
         CREATE TABLE IF NOT EXISTS actions (kind TEXT NOT NULL, target TEXT NOT NULL, PRIMARY KEY(kind, target));
         CREATE TABLE IF NOT EXISTS alert_delivery (target TEXT PRIMARY KEY, sent INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS sandbox_clock (id INTEGER PRIMARY KEY CHECK(id=1), at TEXT NOT NULL);
     """)
+    db.execute("INSERT OR IGNORE INTO sandbox_clock VALUES (1, '2026-12-21T12:00:00+05:30')")
     db.execute("INSERT OR IGNORE INTO payments VALUES (?,?,?,?,?,?,?,?,?,?)", (
         "P-01", "V-01", "Shakti Traders", 4000000, "ravi.k", f"{DAY}T10:12:00+05:30",
         "meena.i", f"{DAY}T10:24:00+05:30", "Urgent year-end invoice", "APPROVED"))
@@ -46,9 +48,9 @@ def seed(db: sqlite3.Connection) -> None:
     add("get_logins", "login:L-02", "LOGIN", "meena.i logged in from LT-07 at 10:21.",
         account_id="meena.i", device_id="LT-07", at=f"{DAY}T10:21:00+05:30")
     add("get_device", "device:LT-07", "LOGIN", "Laptop LT-07 is assigned to Ravi Kumar.",
-        device_id="LT-07", employee_id="E-01", recent_accounts=["ravi.k", "meena.i"])
+        device_id="LT-07", employee_id="E-01", shared=False, recent_accounts=["ravi.k", "meena.i"])
     add("get_device", "device:LT-09", "LOGIN", "Laptop LT-09 is assigned to Meena Iyer.",
-        device_id="LT-09", employee_id="E-02", recent_accounts=[])
+        device_id="LT-09", employee_id="E-02", shared=False, recent_accounts=[])
     add("get_door_access", "door:DR-01", "DOOR", "Ravi Kumar entered at 09:41.",
         employee_id="E-01", direction="IN", at=f"{DAY}T09:41:00+05:30")
     add("get_vendor_changes", "vendor_change:VC-01", "ERP", "ravi.k changed Shakti Traders' bank details.",
@@ -90,7 +92,7 @@ def seed(db: sqlite3.Connection) -> None:
             continue
         owner = {1: 7, 2: 9, 4: 12, 12: 4}.get(i, i)
         add("get_device", f"device:LT-{i:02d}", "LOGIN", f"LT-{i:02d} is assigned to E-{owner:02d}.",
-            device_id=f"LT-{i:02d}", employee_id=f"E-{owner:02d}",
+            device_id=f"LT-{i:02d}", employee_id=f"E-{owner:02d}", shared=(i == 12),
             recent_accounts=[accounts[owner]] if owner in accounts else [])
 
     vendors = ["Shakti Traders", "Lotus Office Supplies", "Western Cables", "Saffron Logistics",
@@ -138,11 +140,11 @@ def seed(db: sqlite3.Connection) -> None:
         employee_id="E-05", direction="IN", at="2026-12-19T09:35:00+05:30")
     db.execute("UPDATE evidence SET data=? WHERE ref='device:LT-12'",
                (json.dumps(dict(device_id="LT-12", employee_id="E-04",
-                                recent_accounts=["asha.p", "kabir.m"])),))
+                                shared=True, recent_accounts=["asha.p", "kabir.m", "staff14", "meena.i"])),))
     # Correct the first seeded version's generic desk assignments on upgrade.
     db.execute("UPDATE evidence SET data=?, employee_id=? WHERE ref='device:LT-04'",
                (json.dumps(dict(device_id="LT-04", employee_id="E-12",
-                                recent_accounts=[accounts[12]])), "E-12"))
+                                shared=False, recent_accounts=[accounts[12]])), "E-12"))
     db.execute("UPDATE evidence SET data=json_set(data, '$.device_id', 'LT-12'), device_id='LT-12' "
                "WHERE tool='get_logins' AND account_id='asha.p' AND ref LIKE 'login:L-1%'")
     db.execute("UPDATE evidence SET data=json_set(data, '$.device_id', 'LT-04'), device_id='LT-04' "
@@ -193,9 +195,11 @@ def seed(db: sqlite3.Connection) -> None:
         vendor_id="V-11", account_id="staff14", field="bank_account", verified=True,
         at="2026-12-09T10:00:00+05:30")
     add("get_logins", "login:L-12A", "LOGIN", "The maker signed in at the shared finance desk.",
-        account_id="staff14", device_id="LT-14", at="2026-12-09T10:30:00+05:30")
+        account_id="staff14", device_id="LT-12", at="2026-12-09T10:30:00+05:30")
     add("get_logins", "login:L-12B", "LOGIN", "Meena signed in at the shared finance desk.",
-        account_id="meena.i", device_id="LT-14", at="2026-12-09T11:15:00+05:30")
+        account_id="meena.i", device_id="LT-12", at="2026-12-09T11:15:00+05:30")
+    db.execute("UPDATE evidence SET data=json_set(data, '$.device_id', 'LT-12'), device_id='LT-12' "
+               "WHERE ref IN ('login:L-12A', 'login:L-12B')")
     payment(13, vendor_id="V-06", vendor_name=vendors[5],
             created_at=f"{DAY}T11:00:00+05:30", approved_at=f"{DAY}T11:25:00+05:30")
     add("get_logins", "login:L-13", "LOGIN", "Meena approved from her own laptop while away.",
@@ -221,5 +225,8 @@ def seed(db: sqlite3.Connection) -> None:
     add("get_vendor_changes", "vendor_change:VC-20", "ERP", "V-08 bank change lacks a verification record.",
         vendor_id="V-08", account_id="staff23", field="bank_account",
         at="2026-12-11T10:00:00+05:30")
-    db.execute("PRAGMA user_version=7")
+    db.execute("UPDATE evidence SET data=json_set(data, '$.shared', "
+               "CASE WHEN device_id='LT-12' THEN json('true') ELSE json('false') END) "
+               "WHERE tool='get_device'")
+    db.execute("PRAGMA user_version=10")
     db.commit()
