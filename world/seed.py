@@ -19,6 +19,7 @@ def seed(db: sqlite3.Connection) -> None:
           vendor_id TEXT, at TEXT, start TEXT, end TEXT);
         CREATE INDEX IF NOT EXISTS evidence_lookup ON evidence(tool, employee_id, account_id, device_id, vendor_id, at);
         CREATE TABLE IF NOT EXISTS actions (kind TEXT NOT NULL, target TEXT NOT NULL, PRIMARY KEY(kind, target));
+        CREATE TABLE IF NOT EXISTS alert_delivery (target TEXT PRIMARY KEY, sent INTEGER NOT NULL);
     """)
     db.execute("INSERT OR IGNORE INTO payments VALUES (?,?,?,?,?,?,?,?,?,?)", (
         "P-01", "V-01", "Shakti Traders", 4000000, "ravi.k", f"{DAY}T10:12:00+05:30",
@@ -160,5 +161,65 @@ def seed(db: sqlite3.Connection) -> None:
             f"P-{n:02d}", f"V-{v:02d}", vendors[v-1], 75000 + (n * 13000) % 900000,
             accounts[maker], f"{d}T11:00:00+05:30", "meena.i", f"{d}T11:25:00+05:30",
             "Regular supplier invoice", "APPROVED"))
-    db.execute("PRAGMA user_version=3")
+
+    # The exam cases are keyed by payment ID, but their labels live only in eval/cases.json.
+    def payment(n, **fields):
+        assignments = ", ".join(f"{key}=?" for key in fields)
+        db.execute(f"UPDATE payments SET {assignments} WHERE payment_id=?",
+                   (*fields.values(), f"P-{n:02d}"))
+
+    def account_right(account, right):
+        row = db.execute("SELECT data FROM evidence WHERE ref=?", (f"account:{account}",)).fetchone()
+        data = json.loads(row[0])
+        data["rights"] = list(dict.fromkeys([*data["rights"], right]))
+        db.execute("UPDATE evidence SET data=? WHERE ref=?", (json.dumps(data), f"account:{account}"))
+
+    add("get_vendor_changes", "vendor_change:VC-04", "ERP", "V-04 bank details changed without verification.",
+        vendor_id="V-04", account_id="staff07", field="bank_account", verified=False,
+        at="2026-12-08T10:00:00+05:30")
+    payment(5, amount=3200000, approved_by_account="staff08")
+    account_right("staff08", "APPROVE_PAYMENT")
+    payment(6, approved_by_account="staff08")
+    add("get_vendor_changes", "vendor_change:VC-07", "ERP", "Maker changed V-07 bank details.",
+        vendor_id="V-07", account_id="staff09", field="bank_account", verified=False,
+        at="2026-12-08T10:00:00+05:30")
+    payment(8, approved_by_account="arun.n", approved_at=f"{DAY}T10:45:00+05:30")
+    account_right("arun.n", "APPROVE_PAYMENT")
+    payment(9, amount=3100000, approved_by_account=None, approved_at=None)
+    payment(10, created_at=f"{DAY}T10:20:00+05:30", approved_at=f"{DAY}T10:45:00+05:30")
+    add("get_logins", "login:L-10", "LOGIN", "Meena's account appeared on the maker's LT-04.",
+        account_id="meena.i", device_id="LT-04", at=f"{DAY}T10:35:00+05:30")
+    add("get_vendor_changes", "vendor_change:VC-11", "ERP", "V-11 bank change was checked independently.",
+        vendor_id="V-11", account_id="staff14", field="bank_account", verified=True,
+        at="2026-12-09T10:00:00+05:30")
+    add("get_logins", "login:L-12A", "LOGIN", "The maker signed in at the shared finance desk.",
+        account_id="staff14", device_id="LT-14", at="2026-12-09T10:30:00+05:30")
+    add("get_logins", "login:L-12B", "LOGIN", "Meena signed in at the shared finance desk.",
+        account_id="meena.i", device_id="LT-14", at="2026-12-09T11:15:00+05:30")
+    payment(13, vendor_id="V-06", vendor_name=vendors[5],
+            created_at=f"{DAY}T11:00:00+05:30", approved_at=f"{DAY}T11:25:00+05:30")
+    add("get_logins", "login:L-13", "LOGIN", "Meena approved from her own laptop while away.",
+        account_id="meena.i", device_id="LT-09", at=f"{DAY}T11:10:00+05:30")
+    payment(14, created_by_account="arun.n")
+    add("get_vendor_changes", "vendor_change:VC-15", "ERP", "Older V-03 bank change was unverified.",
+        vendor_id="V-03", account_id="staff17", field="bank_account", verified=False,
+        at="2026-12-06T10:00:00+05:30")
+    add("search_messages", "message:M-16", "MESSAGES", "Meena refused to share her login.",
+        sender_id="E-02", recipient_id="E-18", text="I won't share my login; please ask IT.",
+        at="2026-12-09T16:00:00+05:30")
+    db.execute("UPDATE evidence SET at=?, data=json_set(data, '$.at', ?) WHERE ref='message:M-16'",
+               ("2026-12-09T16:00:00+05:30", "2026-12-09T16:00:00+05:30"))
+    payment(16, vendor_id="V-06", vendor_name=vendors[5])
+    payment(17, amount=2490000, note="Unusual bulk invoice, verified by purchasing")
+    payment(18, amount=3100000, approved_by_account="staff19")
+    account_right("staff19", "APPROVE_PAYMENT")
+    db.execute("UPDATE evidence SET data=json_remove(data, '$.role') WHERE ref='employee:E-19'")
+    payment(19, approved_by_account="staff20")
+    account_right("staff20", "APPROVE_PAYMENT")
+    db.execute("DELETE FROM evidence WHERE tool='get_logins' AND account_id='staff20' "
+               "AND substr(at,1,10)='2026-12-11'")
+    add("get_vendor_changes", "vendor_change:VC-20", "ERP", "V-08 bank change lacks a verification record.",
+        vendor_id="V-08", account_id="staff23", field="bank_account",
+        at="2026-12-11T10:00:00+05:30")
+    db.execute("PRAGMA user_version=7")
     db.commit()
