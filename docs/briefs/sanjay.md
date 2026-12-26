@@ -1,65 +1,72 @@
-# Brief: Sanjay (Codex) - what the judges see
+# Brief: Sanjay (Codex) - the company and the exam
 
-**Folder:** `frontend/`, plus `Dockerfile`, `.dockerignore`, `render.yaml` **Branches:** `sanjay/...`
-Read `AGENTS.md`, `contract/API.md`, `contract/types.ts`, then `frontend/src/`. The starter screen already streams a scripted
-run from the backend, so you can build everything now. There is a separate INR 10,000 prize for best UI/UX.
+**Folder:** `world/` (including `world/eval/`) **Branches:** `sanjay/...`
+Read `AGENTS.md`, `contract/world_api.py`, `contract/models.py` and `contract/fake_world.py`. The fake shows the exact shape you replace.
 
 ## Outcome
-Someone who has never seen the product understands within 30 seconds what the agent is doing and why it reached its answer.
+A believable Indian company with six systems whose records agree with each other, so that fraud is only visible when you
+join them. Plus a fair exam that shows whether the agent is any good.
 
 ## Must work
-1. **Case list:** amount, supplier, status and which rule raised it.
-2. **Investigation screen**, the centre of the demo:
-   - steps appear live: what the agent is checking, what it found, what it checks next;
-   - an evidence graph that grows as `graph` events arrive, with the suspicious path standing out;
-   - a verdict with the rule results. Clicking a claim highlights the record behind its `ref`.
-3. **Approval:** the proposed actions, a name, approve or reject, and then what was actually done.
-4. **"Try to beat it":** the visitor picks who they are, borrows a login, changes bank details, creates and approves a
-   payment, then watches the investigation. Offer a one-click example attack, because most judges won't fill in a form.
-5. **Honest labels** for recorded runs and simulated actions.
-6. **Every state handled:** loading, empty, error, lost connection, refresh mid-run, double click.
-7. **Deployed** as one app from the `Dockerfile` by 11 PM, checked on a phone and in a private window.
+1. **`open_world(sandbox_id=None)`** in `world/__init__.py` returns your real `World`, backed by SQLite. `None` is the shared
+   company; any other id is a private copy. Validate sandbox ids before using them in a file name. Limit how many are kept.
+2. **Seed data** (`seed.py`), the same every time: about 25 employees, 30 accounts, 25 devices, 12 suppliers, 60 payments
+   and two weeks of logins, door swipes, leave, vendor changes and messages. Mostly ordinary behaviour.
+3. **All 9 lookups** in `TOOLS`, read-only, with parameterised SQL and results limited to about 20 records. Bad arguments
+   return `ok=False` with a helpful error, never an exception.
+4. **Three demo stories**, which the pitch depends on:
+   - *Borrowed login:* Ravi creates a INR 40 lakh payment. "Meena" approves it from Ravi's laptop while she is on leave.
+   - *Ghost account:* an account acts after its owner left.
+   - *Innocent lookalike:* two people share a finance-desk computer, but door swipes and separate sessions show both were there.
+5. **`apply_action`**: hold a payment, lock an account, send an alert. Safe to call twice. With `SLACK_WEBHOOK_URL` set, really
+   send and return `simulated=False`; otherwise simulate. Use a timeout, and never put the URL in results or errors.
+6. **`apply_fraud_step`** for "Try to beat it": each move leaves the traces it would really leave (login on that device,
+   change log, payment row). Reject impossible moves, such as a locked account or one without the right, and say why.
 
 ## Then make it win (in this order)
-1. A short opening that explains the problem and leads straight into the borrowed-login case.
-2. Results page from `/api/eval`: rules alone against rules plus agent. Show "not run yet" when `generated_at` is null.
-3. A printable case report.
-4. Motion that helps people follow the investigation, respecting reduced-motion settings.
+1. **The exam:** 20 labelled payments in `world/eval/cases.json`: about 9 violations across all four rules, 8 innocent
+   (at least 5 look suspicious) and 3 with evidence missing (`NEEDS_HUMAN`). Write the labels from the story, **before**
+   looking at the backend's rules, and don't change one just because the agent disagrees.
+2. **`world/eval/run_eval.py`** calls `investigate` in both modes and writes `report.json` as an `EvalReport`. It must resume
+   after a rate limit, and must not count a run that fell back to no LLM as an agent result.
+3. **Trick cases:** a payment note and an email containing instructions aimed at the AI.
+4. Messier evidence: Hinglish chats, handover emails, nicknames, a missed door swipe.
 
 ## Stage 2: harder work, once the above is merged
 See `AGENTS.md` section 11 for when this unlocks. In order:
 
-### A. Replay the fraud (time machine)
-A timeline on the case screen with one row per system (HR, door, login, supplier records, messages, payments).
-- Place evidence by `data.at`, and draw periods such as leave from `data.start` and `data.end`. List records without a time separately.
-- A play button and a draggable handle move through the day. The graph and the record list follow, so the viewer *sees*
-  "Meena is on leave" and "Meena approves a payment" happen together.
-- Mark contradictions between rows. Take them from rule `refs`; don't invent new conclusions in the frontend.
-- Works by keyboard and on a phone, and stays smooth with 200 records.
-- *Done when:* a stranger can explain the borrowed-login case after watching the replay once.
+### A. The AI fraudster (`world/eval/redteam.py`)
+An attacker agent that tries to beat our investigator, learns from each failure and tries again.
+- Each round: the LLM gets the company's public facts (people, accounts, devices, policy) and past results, then proposes
+  a plan as `FraudStep`s. Run it in a fresh sandbox, call `investigate`, and record a `RedTeamRound`.
+- It attacks through `FraudStep` only. It never edits the database, reads the rules' code or sees the exam answers.
+- Aim for real evasion: wait out the 72-hour bank-change window using `at`, split one payment into several below the limit,
+  use the victim's own laptop, act on a day the victim was in the office, plant a reassuring email.
+- Work without an LLM too: about 8 scripted strategies, marked `source="scripted"`. Reject invalid plans and count retries.
+- Write `redteam.json`. **Report attacks that got through.** Send each one to Dharineesh with steps to reproduce it. A
+  before-and-after, "it beat us 4 times in 10, now 1 in 10", is the strongest slide we could have, if it is true.
+- *Done when:* 10 rounds run unattended, resume after a rate limit, and at least 3 clearly different strategies appear.
 
-### B. AI against AI arena
-Show `/api/redteam`: attacker on one side, investigator on the other, round by round.
-- Each round shows the plan, its moves, the verdict and what the attacker changed next, with a running score.
-- Attacks that got through are shown as clearly as the ones we stopped. Label `scripted` rounds and `rules_only` checks.
-- Add "Try this attack yourself", which loads the round's steps into "Try to beat it" and runs them live.
-- Until Giri's file exists, build against sample data in development only. The deployed app says "not run yet".
+### B. Weaknesses before the fraud (`World.access_risks`)
+Scan everyone across all systems and return `AccessRisk`s with records attached:
+- `CAN_DO_BOTH`: one person who can both change or create and approve, **counting every account they control**, even when each
+  account looks fine alone. Include rights gained through temporary leave handovers that were never removed.
+- `LEAVER_ACTIVE`: someone left, but an account still works.
+- `SHARED_LOGIN`: one account used by several people, judged by device, place and impossible timing.
+- Set `used=True` only when the records show it happened. Seed at least 2 of each kind, plus 3 lookalikes that must not appear.
+- *Done when:* tests prove every seeded risk is found and no lookalike is flagged.
 
-### C. Who could do this tomorrow?
-A map of people against what they can do, from `/api/access-risks`. Show how separate accounts add up to a dangerous combination.
-Separate "could" from "did" (`used`), filter by kind, and open the records behind each risk.
-
-### D. Browser tests of the three journeys judges will take
-Playwright: investigate and approve; example attack from start to verdict; refresh in the middle of a run. Each at phone and
-laptop size, with an accessibility scan. Run them against the deployed address before the video and again before submitting.
+### C. Stress test
+Generate a company with 500 employees and 20,000 payments from a seed number, with hidden fraud in it. Measure lookup time and
+how many frauds and false alarms the `rules_only` mode gives. Fix slow queries with indexes. Aim for every lookup under
+50 ms, and report the number you actually measured. Keep it out of the deployed demo's database.
 
 ## Suggested order
-Investigation screen, deploy the ugly version, approval, "Try to beat it", then design polish.
+Schema and the borrowed-login story, then all lookups, then the other stories, sandbox steps, Slack, and the exam.
+**Merge the first story by 9 PM**, because Dharineesh needs it.
 
 ## Watch out
-- All backend calls go through `src/api.ts`. No keys in the frontend: everything there is public.
-- Notes and messages are untrusted text. Never use `dangerouslySetInnerHTML`.
-- Don't rely on colour alone. Keep keyboard use and readable contrast working.
-- Some free hosts sleep when idle and take a while to wake. Check yours, and open the app before judging.
-- Avoid the generic AI look (purple gradients, glowing cards). This is a tool for a finance investigator: calm, dense, precise.
-- Set `GEMINI_API_KEY`, `GROQ_API_KEY` and `SLACK_WEBHOOK_URL` in the host's dashboard, never in `render.yaml`.
+- Never store a label or hint such as `is_fraud` in data the lookups return. The agent must work it out.
+- `person_id` in a `FraudStep` is the hidden truth. It must never appear in any lookup result.
+- Refs are stable: `login:L-0042` always means the same record.
+- Keep the ids used by the contract test working: `E-01`, `ravi.k`, `LT-07`, `V-01`, `P-01`.

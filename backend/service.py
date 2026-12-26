@@ -1,7 +1,7 @@
 """Investigation entry point. Owner: Dharineesh.
 
-STAND-IN: always walks the same script over whatever open_world() returns, so Sanjay has a real
-event stream and Giri has something to call. The real agent replaces the body, not the signatures.
+STAND-IN: always walks the same script over whatever open_world() returns, so Giri has a real
+event stream and Sanjay has something to call. The real agent replaces the body, not the signatures.
 """
 from __future__ import annotations
 

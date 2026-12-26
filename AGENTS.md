@@ -9,8 +9,8 @@ All submission work ends **Sunday 27 December 2026, 6 PM IST**.
 | Person | Agent | Branch prefix | May change | Brief |
 |---|---|---|---|---|
 | Dharineesh | Claude | `dharineesh/` | `backend/` | `docs/briefs/dharineesh.md` |
-| Giri | Codex | `giri/` | `world/` (including `world/eval/`) | `docs/briefs/giri.md` |
-| Sanjay | Codex | `sanjay/` | `frontend/`, `Dockerfile`, `.dockerignore`, `render.yaml` | `docs/briefs/sanjay.md` |
+| Sanjay | Codex | `sanjay/` | `world/` (including `world/eval/`) | `docs/briefs/sanjay.md` |
+| Giri | Codex | `giri/` | `frontend/`, `Dockerfile`, `.dockerignore`, `render.yaml` | `docs/briefs/giri.md` |
 
 If you don't know which person you work for, ask before changing anything. You may read every folder.
 CI rejects a PR that touches files outside its lane.
@@ -19,7 +19,7 @@ CI rejects a PR that touches files outside its lane.
 
 1. Never commit or push to `main`. Everything goes through a branch and a pull request.
 2. One branch per task, always from fresh main:
-   `git fetch origin` then `git switch -c giri/login-data origin/main`
+   `git fetch origin` then `git switch -c sanjay/login-data origin/main`
 3. Keep PRs small: one working piece, merged every 2-3 hours. Work that sits on a branch overnight is how conflicts happen.
 4. Before opening or updating a PR: `git fetch origin`, `git merge origin/main`, then run section 3.
 5. Push the branch and open the PR with `gh pr create`, or give your human the link that `git push` prints.
@@ -86,7 +86,7 @@ little as possible, and get the owner's OK as soon as they're back.
 
 - Keys live in `.env` and in the hosting dashboard. Never in code, commits, PR text, logs, screenshots or the frontend.
 - If a key is pushed, revoke it immediately. Deleting the commit is not enough.
-- Python packages go in your own folder's `requirements.txt`. Only Sanjay changes `package.json` and the lock file.
+- Python packages go in your own folder's `requirements.txt`. Only Giri changes `package.json` and the lock file.
 - Prefer the standard library and what is installed. Don't copy code from other projects without checking licence and hackathon rules.
 - Tests must pass with no network and no API keys.
 
