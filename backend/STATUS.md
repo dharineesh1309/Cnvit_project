@@ -62,6 +62,8 @@ A missing key gives `UNKNOWN`, which turns the case into `NEEDS_HUMAN`.
 
 - Being in the office no longer explains a login on a colleague's own laptop: that goes to a person. A shared desk is still cleared.
   This needs `shared` on `get_device` records. Without it, any device counts as shared.
+- "A login isn't a person" now holds in every sentence we show: "Asha's login approved it", never "Asha approved it". The AI is told so,
+  and code corrects its text if it slips.
 
 **Known gaps:**
 - Splitting is only noticed when one account makes all the parts for one supplier within 72 hours.

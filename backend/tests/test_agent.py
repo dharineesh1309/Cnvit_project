@@ -212,7 +212,21 @@ def test_invented_references_are_removed(world):
 @pytest.mark.parametrize("story", ["", "All good.", "Trust me [message:M-99]."])
 def test_a_story_without_evidence_is_not_used(world, story):
     _, case = run(scripted(story=story))
-    assert "came from LT-07" in case.explanation and (not story or story not in case.explanation)
+    assert "from LT-07" in case.explanation and (not story or story not in case.explanation)
+
+
+@pytest.mark.parametrize("said,shown", [
+    ("Ravi Kumar created it.", "Ravi Kumar's login created it."),
+    ("Ravi then changed the bank details and Meena Iyer subsequently approved it.",
+     "Ravi's login then changed the bank details and Meena Iyer's login subsequently approved it."),
+    ("It was created by Ravi and approved by Meena Iyer.", "It was created by Ravi's login and approved by Meena Iyer's login."),
+    ("It was approved by Meena Iyer's login.", "It was approved by Meena Iyer's login."),
+    ("Meena Iyer was on approved leave.", "Meena Iyer was on approved leave."),
+    ("Meena Iyer's login approved it.", "Meena Iyer's login approved it."),
+    ("Ask Meena Iyer whether Meena Iyer had approved it.", "Ask Meena Iyer whether Meena Iyer's login had approved it.")])
+def test_a_login_is_not_a_person(world, said, shown):
+    _, case = run(scripted([{"thinking": said, "done": True, "lookups": []}], story=f"{said} [payment:P-01]"))
+    assert f"{shown} [payment:P-01]" in case.explanation
 
 
 # ---- alerts, runs and decisions over HTTP ----
