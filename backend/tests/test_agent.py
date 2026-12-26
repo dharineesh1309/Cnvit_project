@@ -185,6 +185,19 @@ def test_tests_never_reach_a_real_model(monkeypatch):
     assert llm.available() == []
 
 
+def test_models_are_tried_in_order_for_the_keys_we_have(monkeypatch):
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setenv("GEMINI_MODELS", "a, b,")
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    sent = []
+    monkeypatch.setattr(llm, "_post", lambda name, url, headers, body: sent.append(url) or
+                        {"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})
+    for ask in llm.available():
+        ask("", "", {})
+    assert [u.split("models/")[1] for u in sent] == ["a:generateContent", "b:generateContent"]
+
+
 # ---- reading messages: the LLM may raise suspicion, only with the sender's exact words ----
 HINT = "mera wala khol ke kar dena, wifi wala hi hai"
 
