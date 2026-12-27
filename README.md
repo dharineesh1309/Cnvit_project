@@ -10,11 +10,23 @@ the record behind every claim, and does nothing until a person approves.
 
 **Try it: https://twokeys-wkvi.onrender.com** (free hosting, so the first visit after a quiet spell can take about a minute)
 
-![The first screen: two glass keys, with amber light where they overlap](docs/home.png)
+![The first screen: two gold keys sharing one ring, on a dark background](docs/home.png)
 
 ![A live investigation: the agent's steps on the left, and both logins traced to the same computer on the right](docs/screenshot.png)
 
+## What it does
+
+- **Investigates a payment live.** The AI chooses each check, and you watch it work.
+- **Understands handovers in English, Hinglish and Tamil**, such as "mine is already open, you just approve it".
+- **Shows its proof.** Every claim links to the record behind it.
+- **Waits for a person.** It can suggest holding a payment, locking a login or sending an alert. Someone has to approve.
+- **Lets you attack it** in your own private copy of the company.
+- **Finds weak spots** before any payment is made: logins that could pay alone, belong to people who left, or may be shared.
+- **Prints a case report** with the evidence and who decided.
+
 ## Two minutes with it
+
+A short intro plays when the page loads. Press **Escape** or **Skip intro** to pass it.
 
 1. Open **See the borrowed login case** and press **Investigate**. Watch the agent choose what to check next.
 2. Read the verdict. Click any blue reference to see the record it came from.
@@ -31,6 +43,8 @@ If someone just ran a case, you see their run, marked **Recorded**.
 Every person, company and payment is made up. Holding a payment and locking a login are simulated, and the screen says so.
 
 ## How it works
+
+![Case P-01 as a diagram: both logins lead to Ravi's laptop, while Meena was on leave](docs/about.png)
 
 1. **Rules in code flag a payment** worth a closer look.
 2. **The AI investigates.** It picks from nine read-only lookups and reads the results before deciding what to look at next.
@@ -95,6 +109,9 @@ at a larger scale, not against fraud nobody has thought of. To run it again: `py
 We also attacked our own rules with 10 scripted attacks, without AI. Eight were stopped. Two got through, both on the shared desk.
 In the split attack across two makers, the first payment was stopped but the second was cleared. To run them again: `python -m world.eval.redteam`.
 
+This is a demo, not a finished product. It has no sign-in, the approver types any name, and its runs are lost when the server
+restarts. Each visitor gets a limited number of live AI runs. After that, the fixed checklist takes over.
+
 ## Run it yourself
 
 With Docker:
@@ -132,7 +149,7 @@ To deploy on Render, choose **New > Blueprint** and pick this repository. [rende
 
 ## Where things are
 
-Built with FastAPI, SQLite, React and TypeScript, shipped as one container.
+Built with Python (FastAPI), SQLite, React and TypeScript, shipped as one container. The AI is Gemini, with Groq as a backup.
 
 | Folder | What | Owner |
 |---|---|---|
