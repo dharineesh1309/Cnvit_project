@@ -203,6 +203,8 @@ class AccessRisk(Model):
     accounts: list[str] = Field(default_factory=list)
     used: bool = False                         # True when the records show it was actually used
     records: list[EvidenceRecord] = Field(default_factory=list)
+    fix: str = ""                              # one plain sentence: what closes it, once a person approves
+    closed_by: Optional[str] = None            # who approved the fix, or None while it is still open
 
 
 class RedTeamRound(Model):

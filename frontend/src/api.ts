@@ -24,6 +24,7 @@ export const api = {
   submit: (sandboxId: string, paymentId: string) => call<SubmitResult>(`/sandbox/${sandboxId}/submit`, { payment_id: paymentId }),
   evalReport: () => call<EvalReport>("/eval"),
   accessRisks: () => call<AccessRisk[]>("/access-risks"),
+  fixRisk: (id: string, approver: string) => call<AccessRisk[]>(`/access-risks/${encodeURIComponent(id)}/fix`, { approver }),
   redTeam: () => call<RedTeamReport>("/redteam"),
 };
 

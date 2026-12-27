@@ -31,6 +31,7 @@ MAX_SANDBOXES = 200
 RESET_AFTER = 300                                 # seconds until a finished demo case is new again
 opened: dict[str, Case] = {}                      # main cases as they were before anyone investigated them
 finished: dict[str, float] = {}                   # main case -> when it was last investigated or decided
+fixes: dict[str, tuple[str, float]] = {}          # weak spot -> who approved closing it, and when
 
 
 @app.middleware("http")
@@ -222,7 +223,28 @@ def redteam_report():
 
 @app.get("/api/access-risks", response_model=list[AccessRisk])
 def access_risks():
-    return open_world().access_risks()
+    with lock:
+        for risk_id, (_, when) in list(fixes.items()):
+            if time.monotonic() - when >= RESET_AFTER:      # the company is shared: the next visitor starts fresh
+                del fixes[risk_id]
+        approved = dict(fixes)
+    risks = open_world().access_risks()
+    if not approved:
+        return risks
+    left = {r.risk_id for r in open_world().access_risks(approved.keys())}
+    latest = list(approved.values())[-1][0]                 # one fix can close a second weak spot too
+    return [r if r.risk_id in left else r.model_copy(update={"closed_by": approved.get(r.risk_id, (latest,))[0]}) for r in risks]
+
+
+@app.post("/api/access-risks/{risk_id}/fix", response_model=list[AccessRisk])
+def fix_access_risk(risk_id: str, approver: str = Body(embed=True), _: str = Depends(fair("step"))):
+    if not approver.strip() or len(approver) > 100:
+        raise HTTPException(422, "enter the approver's name")
+    if risk_id not in {r.risk_id for r in open_world().access_risks()}:
+        raise HTTPException(404, "no such weak spot")
+    with lock:
+        fixes.setdefault(risk_id, (" ".join(approver.split()), time.monotonic()))
+    return access_risks()
 
 
 if (ROOT / "frontend" / "dist").exists():
