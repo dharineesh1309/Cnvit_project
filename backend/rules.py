@@ -86,8 +86,9 @@ def same_person(f: Facts) -> RuleResult:
     leave = [r.ref for r in f.find("get_leave", employee_id=approver)
              if str(r.data.get("start", "9"))[:10] <= today <= str(r.data.get("end", ""))[:10]]
     door = f.find("get_door_access", employee_id=approver)
-    swipes = sorted((t, r) for t, r in ((when(d.data.get("at")), d) for d in door)
-                    if t and day(t) == today and t <= approved) if door else []
+    swipes = sorted(((t, r) for t, r in ((when(d.data.get("at")), d) for d in door)
+                     if t and day(t) == today and t <= approved),
+                    key=lambda x: (x[0], str(x[1].data.get("direction", "IN")).upper() == "OUT"))  # same moment: leaving counts last
     present = [swipes[-1][1].ref] if swipes and str(swipes[-1][1].data.get("direction", "IN")).upper() != "OUT" else []
     no_door = not present and f.looked("get_door_access", employee_id=approver, date=today)
     door_refs = present or [r.ref for _, r in swipes[-1:]] or f.absent_ref("get_door_access", employee_id=approver, date=today)
