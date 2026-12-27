@@ -145,7 +145,8 @@ LEAD = {"VIOLATION": "This payment breaks company rules.", "NEEDS_HUMAN": "The r
 
 def explain(results: list[RuleResult], verdict: Verdict) -> str:
     want = {"VIOLATION": "FIRED", "NEEDS_HUMAN": "UNKNOWN", "CLEARED": "NOT_FIRED"}[verdict]
-    return " ".join([LEAD[verdict], *(r.reason for r in results if r.status == want)])
+    return " ".join([LEAD[verdict], *(r.reason + (" " + " ".join(f"[{ref}]" for ref in r.refs) if r.refs else "")
+                                      for r in results if r.status == want)])
 
 
 def close(case: Case, f: Facts) -> Case:
@@ -215,7 +216,7 @@ def run_events(payment_id: str, sandbox_id: str | None = None, mode: Mode = "age
                         if step is None:
                             notes.append(problem)
                             continue
-                        yield from look(*step, " ".join(str(raw.get("reason") or "").split())[:200] or ASK[step[0]].format_map(step[1]))
+                        yield from look(*step, ASK[step[0]].format_map(step[1]))
                     if turn["done"] or len(f.done) >= agent.MAX_LOOKUPS or (not turn["lookups"] and not notes):
                         break
             except Exception as e:                # anything odd from the LLM: the checklist still runs

@@ -1,3 +1,11 @@
+# AI explanation security follow-up (in progress)
+
+- Model commentary is no longer displayed as evidence.
+- Explanations accept only complete rule reasons paired with their own recorded references. Invalid output falls back to code-generated reasons.
+- Message quotes must occur verbatim in the source record. Quote matching cannot establish the meaning of a message.
+- Authenticated approvals and session ownership remain pending a coordinated identity and frontend design.
+- Verification: 180 pytest tests passed, 1 dependency deprecation warning.
+
 # Status: Dharineesh (backend/)
 
 **Done:**

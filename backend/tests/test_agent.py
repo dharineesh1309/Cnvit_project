@@ -219,9 +219,22 @@ def test_hinted_login_needs_an_exact_quote(hinted, pick, cited):
 
 
 # ---- explanation ----
-def test_invented_references_are_removed(world):
-    _, case = run(scripted(story="Meena was on leave [leave:LV-01, leave:LV-99]. The CFO agreed [message:M-99]."))
-    assert "Meena was on leave [leave:LV-01]. The CFO agreed." in case.explanation
+def test_valid_reference_cannot_launder_an_invented_claim(world):
+    _, case = run(scripted(story="Meena was on leave [leave:LV-01]. The CFO agreed [payment:P-01]."))
+    assert "The CFO agreed" not in case.explanation
+    assert "Meena was on leave [leave:LV-01]" not in case.explanation
+    assert case.verdict == "VIOLATION"
+
+
+def test_only_rule_reasons_with_their_own_refs_are_accepted(world):
+    case = service.investigate("P-01", mode="rules_only")
+    f = Facts(case.payment)
+    f.evidence.update({r.ref: r for r in case.evidence})
+    rule = next(r for r in case.rules if r.status == "FIRED" and r.refs)
+    approved = f"{rule.reason} [{rule.refs[0]}]"
+    assert agent.explain(Brain([scripted(story=approved)]), f, case.rules, case.verdict) == approved
+    forged = approved + " The CFO approved this payment."
+    assert agent.explain(Brain([scripted(story=forged)]), f, case.rules, case.verdict) == ""
 
 
 @pytest.mark.parametrize("story", ["", "All good.", "Trust me [message:M-99]."])
@@ -240,8 +253,15 @@ def test_a_story_without_evidence_is_not_used(world, story):
     ("Meena Iyer's login approved it.", "Meena Iyer's login approved it."),
     ("Ask Meena Iyer whether Meena Iyer had approved it.", "Ask Meena Iyer whether Meena Iyer's login had approved it.")])
 def test_a_login_is_not_a_person(world, said, shown):
-    _, case = run(scripted([{"thinking": said, "done": True, "lookups": []}], story=f"{said} [payment:P-01]"))
-    assert f"{shown} [payment:P-01]" in case.explanation
+    case = service.investigate("P-01", mode="rules_only")
+    f = Facts(case.payment)
+    f.evidence.update({r.ref: r for r in case.evidence})
+    for employee_id in ('E-01', 'E-02'):
+        args = {'employee_id': employee_id}
+        f.add('get_employee', args, world.lookup('get_employee', args))
+    assert agent.logins_act(f, said) == shown
+    _, generated = run(scripted(story=f"{said} [payment:P-01]"))
+    assert f"{said} [payment:P-01]" not in generated.explanation
 
 
 # ---- alerts, runs and decisions over HTTP ----
@@ -300,3 +320,31 @@ def test_a_second_model_reads_when_the_first_finds_nothing(world):
         raise LLMError("down")
     assert agent.read_messages(Brain([blind, sharp]), f) == [m.ref]
     assert agent.read_messages(Brain([blind, broken]), f) == []
+
+
+def test_model_commentary_cannot_become_a_displayed_claim(world):
+    events, case = run(scripted([{"thinking": "The CFO approved everything.",
+        "done": True, "lookups": [look("get_account", account_id="ravi.k") |
+                                   {"reason": "The CFO approved everything."}]}],
+        story="The CFO approved everything. [payment:P-01]"))
+    assert all("The CFO approved everything" not in e.text for e in events)
+    assert "The CFO approved everything" not in case.explanation
+
+
+def test_message_quote_must_match_source_verbatim(world):
+    f = Facts(world.get_payment("P-01"))
+    for employee_id in ("E-01", "E-02"):
+        args = {"employee_id": employee_id}
+        f.add("get_employee", args, world.lookup("get_employee", args))
+    for account_id in ("ravi.k", "meena.i"):
+        args = {"account_id": account_id}
+        f.add("get_account", args, world.lookup("get_account", args))
+    args = {"query": "login"}
+    f.add("search_messages", args, world.lookup("search_messages", args))
+    matches = f.find("search_messages", sender_id="E-02", recipient_id="E-01")
+    assert matches
+    msg = matches[0]
+    changed = msg.data["text"].upper()
+    assert changed != msg.data["text"]
+    ask = scripted(read=[{"ref": msg.ref, "hands_over": True, "quote": changed}])
+    assert not agent.read_messages(Brain([ask]), f)
