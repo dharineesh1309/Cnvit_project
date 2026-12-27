@@ -17,7 +17,7 @@ def world(monkeypatch):
 def client(world, monkeypatch):
     """The app with nothing remembered from other tests."""
     monkeypatch.setattr(app_module, "open_world", lambda sandbox_id=None: world)
-    for name, fresh in (("cases", {}), ("checked", set()), ("opened", {}), ("finished", {}), ("sandboxes", {}),
+    for name, fresh in (("cases", {}), ("checked", set()), ("opened", {}), ("finished", {}), ("fixes", {}), ("sandboxes", {}),
                         ("runs", app_module.Runs()), ("limits", app_module.Limits())):
         monkeypatch.setattr(app_module, name, fresh)
     return TestClient(app_module.app)

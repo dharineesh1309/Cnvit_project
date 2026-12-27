@@ -80,3 +80,17 @@ def test_a_hidden_login_still_raises_an_alert(world, monkeypatch):
         return res
     monkeypatch.setattr(world, "lookup", lookup)
     assert "R1_SAME_PERSON" in [r.rule_id for r in service.triage("P-01").rules]
+
+
+def test_a_person_closes_a_weak_spot_and_it_opens_again_for_the_next_visitor(client, monkeypatch):
+    from backend import app as app_module
+    risk = client.get("/api/access-risks").json()[0]
+    url = f"/api/access-risks/{risk['risk_id']}/fix"
+    assert risk["closed_by"] is None and risk["fix"]
+    assert client.post(url, json={"approver": "  "}).status_code == 422
+    assert client.post("/api/access-risks/nope/fix", json={"approver": "Asha"}).status_code == 404
+    assert client.get("/api/access-risks").json()[0]["closed_by"] is None       # nothing changes without a name
+    assert client.post(url, json={"approver": " Asha  Rao "}).json()[0]["closed_by"] == "Asha Rao"
+    assert client.post(url, json={"approver": "Someone else"}).json()[0]["closed_by"] == "Asha Rao"
+    monkeypatch.setattr(app_module, "RESET_AFTER", 0)
+    assert client.get("/api/access-risks").json()[0]["closed_by"] is None

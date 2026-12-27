@@ -129,6 +129,11 @@ h1 { font-size: var(--text-screen); line-height: 1; max-width: 9.2em; } /* em, n
 .weak-kind summary::after { content: "+" / ""; text-align: center; color: var(--color-muted); font-size: var(--text-lead); line-height: 1; }
 .weak-kind [open] > summary::after { content: "−" / ""; }
 .weak-kind > .rules > li:first-child summary { padding-top: 0; }
+.weak-note { color: var(--color-ink-2); margin-bottom: var(--space-lg); }
+.fix { display: grid; grid-template-columns: minmax(0, 20rem) auto; justify-content: start; align-items: end; gap: var(--space-xs) var(--space-sm); }
+.fix > p { grid-column: 1 / -1; }
+.fix .hint { color: var(--color-bad); padding: 0; }
+.weak-kind .fix > p:first-child { color: var(--color-ink); padding: 0; }
 .proof { list-style: none; margin: 0 0 var(--space-md); padding: var(--space-xs) var(--space-md); border-radius: var(--radius-inner); background: var(--well); }
 .proof li { border-top: 0; display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; gap: var(--space-sm); align-items: baseline; padding-block: var(--space-xs); }
 .proof li + li { border-top: var(--rule-hair) solid var(--color-rule); }
@@ -254,6 +259,7 @@ main > .scores + .fine { margin: var(--space-md) var(--space-lg) var(--gap-colum
   .keys .same td:nth-child(2)::after { width: var(--space-xs); right: calc(var(--space-xs) * -1); }
   .weak-kind summary { grid-template-columns: minmax(0, 1fr) auto 1rem; }
   .weak-kind summary .login { grid-row: 2; grid-column: 1 / -1; }
+  .fix { grid-template-columns: minmax(0, 1fr); }
   .proof li { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .records button, .records dl > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
   .pane, .panel, .answer { padding: var(--space-md); }

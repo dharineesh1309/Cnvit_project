@@ -87,3 +87,16 @@ def test_version_12_database_upgrades_to_access_examples_without_losing_actions(
         assert db.execute("PRAGMA user_version").fetchone()[0] == 13
         assert db.execute("SELECT 1 FROM actions WHERE kind='HOLD_PAYMENT' AND target='P-01'").fetchone()
     assert any(r.kind == "SHARED_LOGIN" and r.person_id == "E-21" for r in w.access_risks())
+
+
+def test_an_approved_fix_closes_the_spot_in_a_fresh_scan_and_stores_nothing():
+    w = _new_world()
+    before = w.access_risks()
+    assert all(r.fix for r in before)
+    for risk in before:
+        assert risk.risk_id not in {r.risk_id for r in w.access_risks({risk.risk_id})}, risk.risk_id
+    # switching off the leaver's login also ends their power to do both; taking approval off does not switch it off
+    assert "can-do-both:E-03" not in {r.risk_id for r in w.access_risks({"leaver-active:E-03"})}
+    assert "leaver-active:E-03" in {r.risk_id for r in w.access_risks({"can-do-both:E-03"})}
+    assert w.access_risks({r.risk_id for r in before}) == []
+    assert w.access_risks({"no-such-risk"}) == before == w.access_risks()

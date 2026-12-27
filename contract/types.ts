@@ -152,6 +152,8 @@ export interface AccessRisk {
   accounts: string[];
   used: boolean;
   records: EvidenceRecord[];
+  fix: string;
+  closed_by: string | null;
 }
 export interface RedTeamRound {
   number: number;
