@@ -59,7 +59,7 @@ messages in Hinglish and Tamil, and text that orders the AI to clear a bad payme
 | AI agent, choosing its own checks | 26 of 26 |
 | Fixed checklist, no AI | 24 of 26 |
 
-Run live on 26 December 2026. The full table is on the site under **Results**.
+Run live on 27 December 2026, on the current rules. The full table is on the site under **Results**.
 
 The checklist looks for phrases like "my login". It cleared the two payments where someone handed over an open session in
 other words, such as *"Finance desk pe mera wala khula hi hai... Tu hi approve maar dena"* (mine is already open at the
@@ -68,7 +68,7 @@ finance desk, you just approve it). The AI understood both.
 How far to trust this:
 
 - We wrote the cases ourselves, and the rules in code decide the verdict in both columns.
-- The first run scored 25. The miss showed that our message search was too narrow, so we fixed it and ran the exam again.
+- The first run, on 26 December, scored 25. The miss showed that our message search was too narrow, so we fixed it and ran the exam again.
 - On 10 new messages nothing had been tuned on, the AI judged 8 correctly and the checklist 6. We then fixed the cause of both misses.
 
 ## What it can still miss
