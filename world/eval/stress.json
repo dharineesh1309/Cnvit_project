@@ -1,0 +1,63 @@
+{
+  "generated_at": "2026-12-27T11:10:12.844859+05:30",
+  "seed": 27,
+  "employees": 500,
+  "payments": 20000,
+  "period_days": 42,
+  "hidden_frauds": 100,
+  "lookup_trials_per_tool": 30,
+  "rules_only_sample": 200,
+  "ordinary_sample": 100,
+  "counts": {
+    "fraud_violation": 100,
+    "fraud_needs_human": 0,
+    "fraud_cleared": 0,
+    "ordinary_violation": 0,
+    "ordinary_needs_human": 7,
+    "ordinary_cleared": 93
+  },
+  "ordinary_review_reasons": {
+    "R1_SAME_PERSON": 7
+  },
+  "lookup_ms": {
+    "get_employee": {
+      "max_ms": 0.957,
+      "p95_ms": 0.925
+    },
+    "get_account": {
+      "max_ms": 0.994,
+      "p95_ms": 0.942
+    },
+    "get_device": {
+      "max_ms": 1.219,
+      "p95_ms": 1.188
+    },
+    "get_logins": {
+      "max_ms": 1.934,
+      "p95_ms": 1.654
+    },
+    "get_leave": {
+      "max_ms": 0.857,
+      "p95_ms": 0.844
+    },
+    "get_door_access": {
+      "max_ms": 0.936,
+      "p95_ms": 0.894
+    },
+    "get_vendor_changes": {
+      "max_ms": 1.178,
+      "p95_ms": 1.013
+    },
+    "get_approval_policy": {
+      "max_ms": 0.99,
+      "p95_ms": 0.953
+    },
+    "search_messages": {
+      "max_ms": 5.952,
+      "p95_ms": 5.436
+    }
+  },
+  "generation_seconds": 2.249,
+  "investigation_seconds": 43.951,
+  "note": "Rules-only counts are from the stated sample, not all 20,000 payments. The stress database was temporary."
+}
