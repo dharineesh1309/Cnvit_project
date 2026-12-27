@@ -119,6 +119,17 @@ h1 { font-size: var(--text-screen); line-height: 1; max-width: 9.2em; } /* em, n
 .rules summary::-webkit-details-marker { display: none; }
 .rules summary:hover { color: var(--color-accent); }
 .rules details p { color: var(--color-ink-2); padding-bottom: var(--space-sm); }
+.pane-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md); }
+.weak { scroll-margin-top: 88px; }
+.weak-kind { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-sm) var(--gap-columns); padding-block: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+.weak-kind h3 { margin-bottom: var(--space-2xs); }
+.weak-kind > .rules { grid-template-columns: minmax(0, 1fr); }
+.weak-kind > .rules > li:first-child { border-top: 0; }
+.weak-kind summary { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; }
+.weak-kind > .rules > li:first-child summary { padding-top: 0; }
+.proof { list-style: none; margin: 0 0 var(--space-md); padding: var(--space-xs) var(--space-md); border-radius: var(--radius-inner); background: var(--well); }
+.proof li { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; gap: var(--space-sm); align-items: baseline; padding-block: var(--space-xs); }
+.proof li + li { border-top: var(--rule-hair) solid var(--color-rule); }
 .refs { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: var(--gap-columns); align-items: start; }
@@ -205,7 +216,7 @@ main > .scores + .fine { margin: var(--space-md) var(--space-lg) var(--gap-colum
   .split:not(.running) .side { grid-row: 1; }
   .trail.long { max-height: 60vh; }
   .bar-note { display: none; }
-  .rules { grid-template-columns: minmax(0, 1fr); }
+  .rules, .weak-kind { grid-template-columns: minmax(0, 1fr); }
   .ready li, .ready li:nth-child(-n + 2) { grid-column: span 6; min-height: 0; }
 }
 @media (max-width: 900px) {
@@ -239,6 +250,9 @@ main > .scores + .fine { margin: var(--space-md) var(--space-lg) var(--gap-colum
   .keys thead td, .keys tbody th { width: 23%; }
   .keys .measured { font-size: var(--text-sm); }
   .keys .same td:nth-child(2)::after { width: var(--space-xs); right: calc(var(--space-xs) * -1); }
+  .weak-kind summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .weak-kind summary .login { grid-row: 2; grid-column: 1 / -1; }
+  .proof li { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .records button, .records dl > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
   .pane, .panel, .answer { padding: var(--space-md); }
   .scores { grid-template-columns: minmax(0, 1fr); }

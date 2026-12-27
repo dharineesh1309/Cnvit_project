@@ -75,7 +75,7 @@ def seed(db: sqlite3.Connection) -> None:
     for i, name in enumerate(names, 3):
         emp = f"E-{i:02d}"
         role = "Finance Manager" if i == 5 else "Accounts Executive"
-        add("get_employee", f"employee:{emp}", "HR", f"{name} is a {role.lower()}.",
+        add("get_employee", f"employee:{emp}", "HR", f"{name} is {'an' if role[0] == 'A' else 'a'} {role.lower()}.",
             employee_id=emp, name=name, role=role,
             exit_date="2026-12-10" if i == 3 else None)
         account = {3: "arun.n", 4: "asha.p", 5: "kabir.m"}.get(i, f"staff{i:02d}")
