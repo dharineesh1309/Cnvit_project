@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Opening, showOpening } from "./Opening";
 import { About } from "./About";
 import { Beat } from "./Beat";
 import { CaseView } from "./CaseView";
@@ -28,11 +29,21 @@ function useRoute() {
 }
 
 export function App() {
+  const [opening, setOpening] = useState(showOpening);
+  const finishOpening = useCallback(() => {
+    setOpening(false);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true }));
+  }, []);
   const [screen, id] = useRoute();
+  useEffect(() => {
+    if (!opening) document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
+  }, [screen, id, opening]);
   const tab = screen === "case" ? "" : screen;
   return (
     <>
+      {opening && <Opening finish={finishOpening} />}
       <Glass />
+      <div className="app-shell" inert={opening}>
       <header className="container bar">
         <div className="bar-in glass">
           <a className="mark" href="#/" aria-label="TwoKeys home">TwoKeys</a>
@@ -44,13 +55,15 @@ export function App() {
           <p className="fine bar-note">All people and payments are made up</p>
         </div>
       </header>
-      <main className="container" tabIndex={-1}>
+      <main key={`${screen}/${id ?? ""}`} className={opening ? "container" : "container page-enter"} tabIndex={-1}>
         {screen === "case" && id ? <CaseView key={id} id={id} />
           : screen === "beat" ? <Beat />
           : screen === "exam" ? <Exam />
           : screen === "about" ? <About />
           : <Cases />}
       </main>
+      <footer className="container gold-footer"><span>TwoKeys / Evidence before action</span><button onClick={() => setOpening(true)}>Replay opening <span aria-hidden="true">↗</span></button></footer>
+      </div>
     </>
   );
 }

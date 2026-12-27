@@ -1,5 +1,7 @@
 # Status: Giri (frontend/)
 
+**Obsidian gold redesign (in progress, Sanjay explicitly authorized frontend work):** `giri/obsidian-gold` adds a black and brushed-gold palette, warm metallic background keys, page entrance transitions, and a 4.8-second opening with two falling, rotating gold keys, light trails, particles and water-like rings. It plays on every fresh page load, can be replayed from the footer, and supports Skip, Escape and reduced-motion preferences. The opening isolates keyboard focus; navigation returns focus to the new page. Visually checked at phone width and 1440px, with real local API data, replay, skip and navigation. No new dependencies. PR #37 is open.
+
 **Done:** (first version written by Dharineesh on `hotfix/first-screen` so we could deploy tonight; Giri owns it from here)
 
 - Case list, live investigation, verdict with the record behind every claim, approve or decline, evidence map.
@@ -13,7 +15,7 @@ in the middle of a run and a missing case, with an accessibility scan of every s
 
 **Doing now:** In progress on giri/investigation-workspace: printable case reports, stream recovery and reduced-motion-aware step transitions. The production build and 157 pytest tests passed. The PR check passed. One dependency deprecation warning remains.
 
-**Needs from others:** -
+**Needs from others:** Approval to open the gold redesign PR. Validation: production build passed and 177 Python tests passed (one existing Starlette deprecation warning).
 
 **Not checked yet:** a real Slack webhook.
 
