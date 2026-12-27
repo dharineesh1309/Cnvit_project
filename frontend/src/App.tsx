@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { About } from "./About";
 import { Beat } from "./Beat";
 import { CaseView } from "./CaseView";
 import { Cases } from "./Cases";
 import { Exam } from "./Exam";
 import { Glass } from "./Glass";
 
-const TABS = [["", "Cases"], ["beat", "Try to beat it"], ["exam", "Results"]] as const;
+/** Address, name, and a shorter name for a phone. */
+const TABS = [["", "Cases"], ["beat", "Try to beat it", "Try it"], ["exam", "Results"], ["about", "About"]] as const;
 
 /** The address after "#/" is the screen, so refresh, back and shared links all work. */
 function useRoute() {
@@ -35,8 +37,8 @@ export function App() {
         <div className="bar-in glass">
           <a className="mark" href="#/" aria-label="TwoKeys home">TwoKeys</a>
           <nav aria-label="Main">
-            {TABS.map(([to, label]) => (
-              <a key={to} href={`#/${to}`} aria-current={tab === to ? "page" : undefined}>{label}</a>
+            {TABS.map(([to, label, short]) => (
+              <a key={to} href={`#/${to}`} aria-current={tab === to ? "page" : undefined}>{short ? <><span className="long">{label}</span><span className="short">{short}</span></> : label}</a>
             ))}
           </nav>
           <p className="fine bar-note">All people and payments are made up</p>
@@ -46,6 +48,7 @@ export function App() {
         {screen === "case" && id ? <CaseView key={id} id={id} />
           : screen === "beat" ? <Beat />
           : screen === "exam" ? <Exam />
+          : screen === "about" ? <About />
           : <Cases />}
       </main>
     </>
