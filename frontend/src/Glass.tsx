@@ -54,7 +54,7 @@ vec3 normal(vec3 p) {
 float lamp(vec2 p, vec2 c, vec2 b, float soft) { return 1. - smoothstep(-soft, soft, box(p - c, b)); }
 // a dark studio: tall cool windows with black between them, so every bevel gets a crisp line of light
 vec3 room(vec3 d) {
-  vec3 c = mix(vec3(.004, .012, .02), vec3(.03, .075, .11), smoothstep(-.6, 1., d.y));
+  vec3 c = mix(vec3(.008, .006, .003), vec3(.10, .065, .022), smoothstep(-.6, 1., d.y));
   vec2 q = d.xy / (abs(d.z) + .5);
   c += vec3(.9, .97, 1.) * 2.6 * lamp(q, vec2(-.82, .55), vec2(.1, .8), .015) * (.35 + .65 * smoothstep(-.4, 1.2, q.y));
   c += vec3(.9, .97, 1.) * .7 * lamp(q, vec2(-.5, .6), vec2(.02, .7), .008);
@@ -98,8 +98,8 @@ vec4 shade(vec2 frag) {
     light[i] = room(o)[i];
   }
   float rim = pow(1. - face, 2.);
-  light *= exp(-len * vec3(1.5, .55, .3));
-  light += mix(vec3(.13, .33, .46), vec3(.07, .22, .33), joined) * (.1 + .55 * smoothstep(-1.1, 1.3, p.y - p.x * .8)) + vec3(.4, .76, 1.) * rim * mix(1.6, 1.15, joined);
+  light *= exp(-len * vec3(.3, .65, 1.5));
+  light += mix(vec3(.46, .30, .10), vec3(.33, .20, .05), joined) * (.1 + .55 * smoothstep(-1.1, 1.3, p.y - p.x * .8)) + vec3(1., .76, .36) * rim * mix(1.6, 1.15, joined);
   // where the two are one: polished gold, or ruby for a broken rule. Its light runs down into the clear glass
   float glow = 1. - exp(-both * .7);
   vec3 bounce = reflect(rd, n);
