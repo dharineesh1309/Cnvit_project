@@ -35,6 +35,18 @@ def _when(value: str | None) -> datetime | None:
         return None
 
 
+def close(db: sqlite3.Connection, risk: AccessRisk) -> None:
+    """Make the change a person approved. The caller scans again and then rolls it back."""
+    for account_id in risk.accounts:
+        row = db.execute("SELECT data FROM evidence WHERE tool='get_account' AND account_id=?", (account_id,)).fetchone()
+        data = json.loads(row[0])
+        if risk.kind == "LEAVER_ACTIVE":
+            data["active"] = False
+        elif risk.kind == "CAN_DO_BOTH":
+            data["rights"] = [r for r in data.get("rights", []) if r != "APPROVE_PAYMENT"]
+        db.execute("UPDATE evidence SET data=? WHERE tool='get_account' AND account_id=?", (json.dumps(data), account_id))
+
+
 def scan(db: sqlite3.Connection) -> list[AccessRisk]:
     """Use all stored records; lookup()'s 20-row display limit must not hide a risk."""
     employees = {r.data["employee_id"]: r for r in _records(db, "get_employee")}
@@ -97,6 +109,7 @@ def scan(db: sqlite3.Connection) -> list[AccessRisk]:
                 person_name=employee.data["name"],
                 summary=f"{employee.data['name']} has maker or supplier-change and approval rights across active accounts.{detail}",
                 accounts=sorted(ids), used=bool(used_records),
+                fix=f"Take the right to approve payments off {' and '.join(sorted(approver_ids))}.",
                 records=_unique([employee, *maker, *approver, *used_records])))
 
         exit_text = employee.data.get("exit_date")
@@ -119,6 +132,7 @@ def scan(db: sqlite3.Connection) -> list[AccessRisk]:
                     person_name=employee.data["name"],
                     summary=f"{employee.data['name']} left on {exit_date}, but an account remains active.",
                     accounts=sorted(ids), used=bool(observed),
+                    fix=f"Switch off {' and '.join(sorted(ids))}.",
                     records=_unique([employee, *left_active, *observed])))
 
     # A foreign personal laptop alone is not proof. Require corroboration:
@@ -162,5 +176,6 @@ def scan(db: sqlite3.Connection) -> list[AccessRisk]:
                 person_name=employee.data["name"],
                 summary=f"{account_id} has sessions that need review across people, devices or places.",
                 accounts=[account_id], used=True,
+                fix=f"Reset the password on {account_id} and sign it out everywhere.",
                 records=_unique([employee, account, *suspicious])))
     return sorted(risks, key=lambda risk: (risk.kind, risk.person_id, risk.risk_id))

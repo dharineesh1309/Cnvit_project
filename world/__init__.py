@@ -15,7 +15,7 @@ from typing import Any
 from contract.models import (AccessRisk, ActionResult, EvidenceRecord, FraudStep, Option,
                              Payment, SandboxOptions, StepResult, ToolResult)
 from contract.world_api import TOOLS
-from world.access import scan as scan_access_risks
+from world.access import close, scan as scan_access_risks
 from world.seed import seed
 
 DATA = Path(__file__).parent / "_data"
@@ -313,6 +313,15 @@ class SqliteWorld:
                        (next_clock.isoformat(),))
         return StepResult(ok=True, detail=f"{step.kind} recorded", payment_id=payment_id)
 
-    def access_risks(self) -> list[AccessRisk]:
+    def access_risks(self, fixed=()) -> list[AccessRisk]:
         with self._db() as db:
-            return scan_access_risks(db)
+            risks = scan_access_risks(db)
+            if not fixed:
+                return risks
+            for risk in risks:
+                if risk.risk_id in fixed:
+                    close(db, risk)
+            # old sign-ins stay on record after a password reset, so approval closes a shared login, not the scan
+            left = [r for r in scan_access_risks(db) if not (r.kind == "SHARED_LOGIN" and r.risk_id in fixed)]
+            db.rollback()                         # a what-if: the shared company and its cases stay as they were
+            return left

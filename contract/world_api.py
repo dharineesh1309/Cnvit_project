@@ -1,7 +1,7 @@
 """What world/ gives backend/. Backend gets it with `from world import open_world`."""
 from __future__ import annotations
 
-from typing import Any, Optional, Protocol, runtime_checkable
+from typing import Any, Collection, Optional, Protocol, runtime_checkable
 
 from contract.models import (AccessRisk, ActionKind, ActionResult, FraudStep, Payment, SandboxOptions,
                              StepResult, ToolResult)
@@ -41,8 +41,10 @@ class World(Protocol):
         """Writes the realistic traces the step would leave (login, device, change log).
         Records who the account says it was, never who was really at the keyboard."""
 
-    def access_risks(self) -> list[AccessRisk]:
-        """Stage 2: weaknesses across all systems, whether or not anyone has used them."""
+    def access_risks(self, fixed: Collection[str] = ()) -> list[AccessRisk]:
+        """Stage 2: weaknesses across all systems, whether or not anyone has used them.
+        fixed: risk ids whose fix a human approved. Returns what the scan still finds with those in place.
+        Nothing stored changes."""
 
 
 # world/__init__.py must export:
