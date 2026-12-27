@@ -10,6 +10,8 @@ the record behind every claim, and does nothing until a person approves.
 
 **Try it: https://twokeys-wkvi.onrender.com** (free hosting, so the first visit after a quiet spell can take about a minute)
 
+![The first screen: two glass keys, with amber light where they overlap](docs/home.png)
+
 ![A live investigation: the agent's steps on the left, and both logins traced to the same computer on the right](docs/screenshot.png)
 
 ## Two minutes with it

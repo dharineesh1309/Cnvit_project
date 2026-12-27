@@ -3,6 +3,7 @@ import { Beat } from "./Beat";
 import { CaseView } from "./CaseView";
 import { Cases } from "./Cases";
 import { Exam } from "./Exam";
+import { Glass } from "./Glass";
 
 const TABS = [["", "Cases"], ["beat", "Try to beat it"], ["exam", "Results"]] as const;
 
@@ -29,8 +30,9 @@ export function App() {
   const tab = screen === "case" ? "" : screen;
   return (
     <>
-      <header className="bar">
-        <div className="container bar-in">
+      <Glass />
+      <header className="container bar">
+        <div className="bar-in glass">
           <a className="mark" href="#/" aria-label="TwoKeys home">TwoKeys</a>
           <nav aria-label="Main">
             {TABS.map(([to, label]) => (

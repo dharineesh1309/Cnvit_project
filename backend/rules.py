@@ -212,10 +212,11 @@ def _approval(f: Facts, amount: int) -> RuleResult:
     if not role:
         return _r(rid, "UNKNOWN", f"We don't know the role of whoever owns {p.approved_by_account}.", refs + oref)
     refs += [*oref, emp.ref]
+    a = "an" if role[0] in "AEIOUaeiou" else "a"
     allowed = {str(r.data["role"]).strip().casefold() for r in tiers if r.data["limit"] >= need.data["limit"]}
     if role.strip().casefold() in allowed:
-        return _r(rid, "NOT_FIRED", f"{f.name(owner)} is a {role}, senior enough for INR {amount:,}.", refs)
-    return _r(rid, "FIRED", f"INR {amount:,} needs a {need.data['role']}, but {f.name(owner)} is a {role}.", refs)
+        return _r(rid, "NOT_FIRED", f"{f.name(owner)} is {a} {role}, senior enough for INR {amount:,}.", refs)
+    return _r(rid, "FIRED", f"INR {amount:,} needs a {need.data['role']}, but {f.name(owner)} is {a} {role}.", refs)
 
 
 def bank_change(f: Facts) -> RuleResult:
