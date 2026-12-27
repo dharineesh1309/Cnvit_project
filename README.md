@@ -82,8 +82,8 @@ How far to trust this:
   across two makers' logins and it gets through.
 - Approving from your own laptop while on leave is allowed if nothing else looks odd, because people do work from home.
 
-We also attacked our own rules with 10 scripted attacks, without AI. Seven were stopped. Two got through on the shared desk and
-one by splitting a payment across two makers. To run them again: `python -m world.eval.redteam`.
+We also attacked our own rules with 10 scripted attacks, without AI. Eight were stopped. Two got through, both on the shared desk.
+In the split attack across two makers, the first payment was stopped but the second was cleared. To run them again: `python -m world.eval.redteam`.
 
 ## Run it yourself
 
