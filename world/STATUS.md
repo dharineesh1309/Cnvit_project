@@ -21,3 +21,5 @@
 **Trick and messy cases:** (finished by Dharineesh on `hotfix/messy-evidence` while Sanjay's agent was out of usage; the trick cases are Sanjay's idea from 954980b.) A payment note and a message give the AI orders. Six more exam cases use Hinglish and Tamil messages, a nickname, a handover and a door card that failed, which makes 26. Labels were committed before the first scored run.
 
 **No hints in records:** summaries now repeat what the system recorded ("meena.i signed in on LT-09"), never what it means ("approved from her own laptop while away"). Please keep new records that way, or the exam is not fair. Reseeding refreshes old summaries and keeps locks and holds.
+
+**Messages in the sandbox (Dharineesh, `hotfix/review-gaps`, 27 Dec):** a message now has a recipient, because the rules only count what the approver told the payment's maker. Sending to yourself or to an unknown person is refused. Checked with a focused test.

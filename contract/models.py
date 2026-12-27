@@ -72,6 +72,7 @@ class FraudStep(Model):
     amount: Optional[int] = None
     payment_id: Optional[str] = None
     text: Optional[str] = None
+    recipient_id: Optional[str] = None         # SEND_MESSAGE: the employee it is sent to
     at: Optional[str] = None                   # when it happens; None means the company clock's "now"
 
 
@@ -143,6 +144,8 @@ class Case(Model):
     evidence: list[EvidenceRecord] = Field(default_factory=list)
     graph: Graph = Field(default_factory=Graph)
     actions: list[ProposedAction] = Field(default_factory=list)
+    decided_by: Optional[str] = None           # the name typed by whoever approved or declined
+    decided_at: Optional[str] = None
 
 
 class RunStarted(Model):

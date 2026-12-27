@@ -17,7 +17,9 @@ the record behind every claim, and does nothing until a person approves.
 1. Open **See the borrowed login case** and press **Investigate**. Watch the agent choose what to check next.
 2. Read the verdict. Click any blue reference to see the record it came from.
 3. Approve or decline what it suggests. Nothing happens before that.
-4. Go to **Try to beat it**, get your own copy of the company, and try to get a bad payment through.
+4. Press **Print case report** for a copy with the evidence and who decided.
+5. Go to **Try to beat it**, get your own copy of the company, and try to get a bad payment through. Afterwards the screen says
+   what really happened. The agent is never told.
 
 Every person, company and payment is made up. Holding a payment and locking a login are simulated, and the screen says so.
 
@@ -71,6 +73,8 @@ How far to trust this:
 
 ## What it can still miss
 
+- A borrowed login used on its owner's own laptop, with no message about it. The records are the same as if the owner did it.
+- A borrowed login used on the shared finance desk while its owner is in the office. Two honest people leave the same records.
 - Messages are found by searching for words, so a handover that uses none of them is missed.
 - A payment split into smaller ones is only noticed when one login makes them all, to one supplier, within 72 hours.
 - Approving from your own laptop while on leave is allowed if nothing else looks odd, because people do work from home.

@@ -4,7 +4,7 @@
 
 - Case list, live investigation, verdict with the record behind every claim, approve or decline, evidence map.
 - "Two logins, how many people?" panel: both logins side by side, with the shared computer marked.
-- "Try to beat it": four ready-made attacks, or plan your own.
+- "Try to beat it": five ready-made attacks, or plan your own.
 - "Results" page: reads the real exam report and says "not run yet" when there isn't one.
 - `render.yaml`, and a `Dockerfile` start command that stops cleanly.
 
@@ -25,3 +25,5 @@ blue is a login or a computer, so "two logins, one person" can be seen without r
 **Recovery and motion:** In progress. A stalled reconnect now surfaces the existing retry control after 15 seconds. New investigation steps animate only when reduced motion is not requested. Build, pytest and check_pr passed. Browser tooling timed out during this session, so visual verification remains pending. Deployment and Stage 2 remain pending human approval and the section 11 prerequisites.
 
 **Browser check (Dharineesh, 27 Dec):** case reports, step animation and every screen passed at laptop and phone size, and the printed report was read page by page. The stall timer restarted on every failed retry, so it never ended while the server was down. It now starts once; checked by stopping the server in the middle of a run.
+
+**Review fixes (Dharineesh, `hotfix/review-gaps`, 27 Dec):** a message has a "Send it to" choice, a fifth ready-made attack hands over an open laptop, practice cases say what really happened after the verdict, the record and the printed report show who decided and when, and a mangled case link no longer shows a blank page.

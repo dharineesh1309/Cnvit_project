@@ -40,6 +40,7 @@ export interface FraudStep {
   amount?: number | null;
   payment_id?: string | null;
   text?: string | null;
+  recipient_id?: string | null;
   at?: string | null;
 }
 export interface Option {
@@ -101,6 +102,8 @@ export interface Case {
   evidence: EvidenceRecord[];
   graph: Graph;
   actions: ProposedAction[];
+  decided_by: string | null;
+  decided_at: string | null;
 }
 export interface RunStarted {
   run_id: string;

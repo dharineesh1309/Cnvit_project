@@ -4,6 +4,7 @@ from __future__ import annotations
 import threading
 import time
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request
@@ -11,6 +12,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend import service
+from backend.facts import IST
 from backend.limits import Limits
 from backend.runs import Runs
 from contract.models import (AccessRisk, ActionResult, Case, Decision, EvalReport, FraudStep, RedTeamReport,
@@ -26,8 +28,9 @@ lock = threading.RLock()
 limits = Limits()
 sandboxes: dict[str, None] = {}                   # ids we handed out, oldest first
 MAX_SANDBOXES = 200
-RESET_AFTER = 600                                 # seconds until a decided demo case can be decided again
-decided: dict[str, tuple[float, Case]] = {}       # case_id -> (when, the case as it was before the decision)
+RESET_AFTER = 300                                 # seconds until a finished demo case is new again
+opened: dict[str, Case] = {}                      # main cases as they were before anyone investigated them
+finished: dict[str, float] = {}                   # main case -> when it was last investigated or decided
 
 
 @app.middleware("http")
@@ -58,7 +61,7 @@ def load_main_cases() -> None:
                 case = service.triage(p.payment_id)
                 checked.add(p.payment_id)
                 if case:
-                    cases[case.case_id] = case
+                    cases[case.case_id] = opened[case.case_id] = case
 
 
 def save(case: Case) -> None:
@@ -66,18 +69,26 @@ def save(case: Case) -> None:
         cases[case.case_id] = case
 
 
-def reset_decided() -> None:
-    """The main demo is shared, so one visitor's decision must not end it for everyone after them."""
+def finish(case: Case) -> None:
     with lock:
-        for cid, (when, before) in list(decided.items()):
+        save(case)
+        if case.sandbox_id is None:
+            finished[case.case_id] = time.monotonic()
+
+
+def reset_finished() -> None:
+    """The main demo is shared: the next visitor should also see the AI work live, and get to decide."""
+    with lock:
+        for cid, when in list(finished.items()):
             if time.monotonic() - when >= RESET_AFTER:
-                del decided[cid]
-                cases[cid] = before
+                del finished[cid]
+                cases[cid] = opened[cid]
+                runs.forget([cid])
 
 
 def find(case_id: str) -> Case:
     load_main_cases()
-    reset_decided()
+    reset_finished()
     if case_id not in cases:
         raise HTTPException(404, "no such case")
     return cases[case_id]
@@ -91,7 +102,7 @@ def health():
 @app.get("/api/cases", response_model=list[Case])
 def list_cases():
     load_main_cases()
-    reset_decided()
+    reset_finished()
     return [c for c in cases.values() if c.sandbox_id is None]
 
 
@@ -104,8 +115,10 @@ def get_case(case_id: str):
 def start(case_id: str, who: str = Depends(fair("run"))):
     with lock:
         case = find(case_id)
-        run = runs.start(case_id, lambda: limits.investigate(case.payment.payment_id, case.sandbox_id, who), save,
+        run = runs.start(case_id, lambda: limits.investigate(case.payment.payment_id, case.sandbox_id, who), finish,
                          again=lambda: case.status in ("AWAITING_APPROVAL", "CLEARED") and limits.ai_ready())
+        if case_id in finished and not run.over:      # checked again, this time with AI: the clock starts over
+            finished[case_id] = time.monotonic()
         if case.status == "OPEN":
             save(case.model_copy(update={"status": "INVESTIGATING"}))
     return RunStarted(run_id=run.run_id)
@@ -134,10 +147,10 @@ def decide(case_id: str, d: Decision):
             raise HTTPException(422, "enter the approver's name")
         if d.decision == "APPROVE" and (not d.action_ids or set(d.action_ids) - {a.action_id for a in case.actions}):
             raise HTTPException(422, "choose at least one of the proposed actions")
-        if case.sandbox_id is None:
-            decided[case_id] = (time.monotonic(), case)
-        case = case.model_copy(deep=True, update={"status": "ACTIONED" if d.decision == "APPROVE" else "REJECTED"})
-        save(case)
+        case = case.model_copy(deep=True, update={
+            "status": "ACTIONED" if d.decision == "APPROVE" else "REJECTED",
+            "decided_by": " ".join(d.approver.split()), "decided_at": datetime.now(IST).isoformat(timespec="seconds")})
+        finish(case)
     if d.decision == "APPROVE":
         for a in case.actions:
             if a.action_id in d.action_ids:
