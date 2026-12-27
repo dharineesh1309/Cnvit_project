@@ -63,7 +63,7 @@ export function WeakSpots() {
         : KINDS.map(([kind, title, why, happened]) => {
             const found = risks.filter((r) => r.kind === kind).sort((a, b) => Number(b.used) - Number(a.used));
             return found.length > 0 && (
-              <div className="weak-kind" key={kind}>
+              <div className="topic" key={kind}>
                 <div><h3>{title}</h3><p className="fine">{why}</p></div>
                 <ul className="rules">
                   {found.map((r) => (
