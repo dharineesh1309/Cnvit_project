@@ -3,6 +3,7 @@ import type { Case } from "../../contract/types";
 import { api } from "./api";
 import { pose } from "./Glass";
 import { date, message, money, Problem, RULE_STATUS, RULES, STATUS, SUSPICION, tone, VERDICT_SHORT } from "./ui";
+import { WeakSpots } from "./WeakSpots";
 
 export function Cases() {
   const [cases, setCases] = useState<Case[] | null>(null);
@@ -27,7 +28,10 @@ export function Cases() {
       </section>
 
       <section className="pane glass" aria-labelledby="cases-h">
-        <h2 id="cases-h">Flagged payments</h2>
+        <div className="pane-top">
+          <h2 id="cases-h">Flagged payments</h2>
+          <button type="button" className="btn" onClick={() => document.getElementById("weak-spots")?.scrollIntoView()}>See the weak spots</button>
+        </div>
         {error ? <Problem text={error} retry={load} />
           : !cases ? <div className="skeleton" role="status"><span className="visually-hidden">Loading payments</span></div>
           : !cases.length ? <p className="empty">No payment has been flagged. Make a suspicious one under “Try to beat it”.</p>
@@ -60,6 +64,8 @@ export function Cases() {
             </table>
           )}
       </section>
+
+      <WeakSpots />
     </>
   );
 }

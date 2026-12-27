@@ -15,6 +15,7 @@ Bodies are the models in `models.py` (TypeScript: `types.ts`). Errors are `{"det
 | POST `/api/sandbox/{sandbox_id}/submit` | `{"payment_id": "..."}` | `SubmitResult` |
 | GET `/api/eval` | | `EvalReport` |
 | GET `/api/access-risks` | | `AccessRisk[]`, main demo company only (stage 2) |
+| POST `/api/access-risks/{risk_id}/fix` | `{"approver": "Asha"}` | `AccessRisk[]` scanned again with every approved fix in place. `closed_by` is set on those that are gone. Undone after five minutes, like a decided case |
 | GET `/api/redteam` | | `RedTeamReport` (stage 2) |
 
 - `Case.decided_by` and `decided_at` are set once a person approves or declines.

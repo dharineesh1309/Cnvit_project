@@ -61,9 +61,9 @@ class FakeWorld:
             self.payments[target].status = "HELD"
         return ActionResult(ok=True, kind=kind, target=target, detail=f"{kind} done on {target} (stand-in)")
 
-    def access_risks(self):
-        return [AccessRisk(risk_id="AR-01", kind="SHARED_LOGIN", person_id="E-02", person_name="Meena Iyer",
-                           summary="Meena's login was used from Ravi's laptop.", accounts=["meena.i"], used=True,
+    def access_risks(self, fixed=()):
+        return [] if "AR-01" in fixed else [AccessRisk(risk_id="AR-01", kind="SHARED_LOGIN", person_id="E-02", person_name="Meena Iyer",
+                           summary="Meena's login was used from Ravi's laptop.", accounts=["meena.i"], used=True, fix="Reset the password on meena.i.",
                            records=[RECORDS["get_logins"][1][0], RECORDS["get_device"][0][0]])]
 
     def sandbox_options(self):
