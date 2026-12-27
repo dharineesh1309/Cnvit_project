@@ -258,4 +258,4 @@ def test_version_11_company_gets_the_new_messages_without_losing_actions(tmp_pat
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT 1 FROM evidence WHERE ref='message:M-26'").fetchone()
         assert db.execute("SELECT 1 FROM actions WHERE kind='HOLD_PAYMENT' AND target='P-01'").fetchone()
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 12
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 13
