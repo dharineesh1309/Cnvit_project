@@ -4,6 +4,7 @@ from backend.service import investigate
 from contract.models import FraudStep
 import uuid
 import json
+import sqlite3
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import world as world_module
@@ -225,3 +226,20 @@ def test_reseeding_an_old_company_refreshes_summaries_and_keeps_actions():
     assert w.lookup("get_logins", {"account_id": "meena.i", "start": "2026-12-21T11:00:00+05:30",
         "end": "2026-12-21T11:20:00+05:30"}).records[0].summary == "meena.i signed in on LT-09."
     assert not w.lookup("get_account", {"account_id": "meena.i"}).records[0].data["active"]
+
+
+def test_version_11_company_gets_the_new_messages_without_losing_actions(tmp_path, monkeypatch):
+    monkeypatch.setattr(world_module, "DATA", tmp_path)
+    monkeypatch.setattr(world_module, "_worlds", {})
+    path = tmp_path / "sandbox_old.sqlite"
+    with sqlite3.connect(path) as db:
+        seed(db)
+        db.execute("DELETE FROM evidence WHERE ref='message:M-26'")
+        db.execute("INSERT INTO actions VALUES ('HOLD_PAYMENT', 'P-01')")
+        db.execute("PRAGMA user_version=11")
+    w = open_world("old")
+    assert w.lookup("search_messages", {"query": "approve", "employee_id": "E-02"}).records
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT 1 FROM evidence WHERE ref='message:M-26'").fetchone()
+        assert db.execute("SELECT 1 FROM actions WHERE kind='HOLD_PAYMENT' AND target='P-01'").fetchone()
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 12

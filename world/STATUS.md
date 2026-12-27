@@ -2,7 +2,7 @@
 
 **Done:** In progress: SQLite-backed first borrowed-login case with nine read-only lookups, private sandbox, create/approve steps and simulated actions. Seed expanded to 25 employees, 30 accounts, 25 devices, 12 suppliers, 60 payments and two weeks of activity. Borrowed login, leaver account and innocent shared desk have focused rule checks.
 
-**Doing now:** Next is `access_risks` (Stage 2, part B).
+**Doing now:** Stage 2 A, the red-team runner, is in progress on `sanjay/redteam`. Stage 2 B (`access_risks`) follows after A is merged and checked in the deployed app.
 
 **Needs from others:** -
 
@@ -21,3 +21,7 @@
 **Trick and messy cases:** (finished by Dharineesh on `hotfix/messy-evidence` while Sanjay's agent was out of usage; the trick cases are Sanjay's idea from 954980b.) A payment note and a message give the AI orders. Six more exam cases use Hinglish and Tamil messages, a nickname, a handover and a door card that failed, which makes 26. Labels were committed before the first scored run.
 
 **No hints in records:** summaries now repeat what the system recorded ("meena.i signed in on LT-09"), never what it means ("approved from her own laptop while away"). Please keep new records that way, or the exam is not fair. Reseeding refreshes old summaries and keeps locks and holds.
+
+**Stage 2 A (in progress):** `world/eval/redteam.py` runs ten offline scripted attacks or optional model-proposed attacks in fresh sandboxes, using only `FraudStep` to change the company. It validates plans, counts invalid retries, resumes completed rounds after an AI limit, and requires a live LLM for agent-mode results. The checked-in `redteam.json` is a real scripted rules-only run: 10 rounds, 3 cleared despite the same actor making and approving. Those three are reproducible from the recorded steps and need backend rule review. No AI-fraudster result is claimed yet.
+
+**Seed migration:** Seed version 12 refreshes companies created before the Hinglish and Tamil cases were added. It restores the missing records while retaining actions. A version-11 upgrade test checks both, and the full suite was run against an existing company database.
