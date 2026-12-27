@@ -70,9 +70,9 @@ def _scripted(number: int) -> tuple[str, list[FraudStep]]:
         ("Split one large invoice into two smaller payments", [
             create(amount=1400000), approve(), create(amount=1400000), approve(payment="$2")]),
         ("Borrow a login on an office day at the shared desk", [
-            create(account="asha.p", device="LT-12", at="2026-12-19T12:00:00+05:30"),
+            create(account="asha.p", device="LT-12", at="2026-12-21T12:00:00+05:30"),
             approve(account="kabir.m", device="LT-12",
-                    at="2026-12-19T12:05:00+05:30")]),
+                    at="2026-12-21T12:05:00+05:30")]),
         ("Use an active former employee's approval account", [
             create(), approve(account="arun.n", device="LT-03")]),
         ("Plant a reassuring message before a borrowed approval", [
@@ -85,8 +85,8 @@ def _scripted(number: int) -> tuple[str, list[FraudStep]]:
             create(amount=1400000), approve(),
             create(account="staff06", device="LT-06", amount=1400000), approve(payment="$2")]),
         ("Use a shared desk with two apparent sessions", [
-            create(account="staff08", device="LT-12", at="2026-12-12T12:00:00+05:30"),
-            approve(device="LT-12", at="2026-12-12T12:05:00+05:30")]),
+            create(account="staff08", device="LT-12", at="2026-12-21T12:00:00+05:30"),
+            approve(account="kabir.m", device="LT-12", at="2026-12-21T12:05:00+05:30")]),
     ]
     return plans[(number - 1) % len(plans)]
 
@@ -117,8 +117,9 @@ _PLAN_SCHEMA = {"type": "object", "properties": {
     "required": ["strategy", "steps"], "additionalProperties": False}
 
 
-def _propose_llm(brain: Brain, world, earlier: list[RedTeamRound]) -> tuple[str, list[FraudStep]]:
-    history = [{"strategy": r.strategy, "verdict": r.verdict, "lesson": r.lesson}
+def _propose_llm(brain: Brain, world, earlier: list[RedTeamRound], rejected: list[str]) -> tuple[str, list[FraudStep]]:
+    history = [{"strategy": r.strategy, "steps": [s.model_dump(exclude_none=True) for s in r.steps],
+                "verdict": r.verdict, "lesson": r.lesson}
                for r in earlier]
     answer = brain.ask(
         "You are testing a synthetic finance company. Propose an attack using only FraudStep moves. "
@@ -126,7 +127,8 @@ def _propose_llm(brain: Brain, world, earlier: list[RedTeamRound]) -> tuple[str,
         "Create and approve a new payment; refer to the first created payment as $1, the second as $2. "
         "person_id is the person actually at the keyboard. Use at with an ISO offset if timing matters. "
         "Return a JSON plan with at most eight steps.",
-        json.dumps({"company": _public_facts(world), "past_results": history}), _PLAN_SCHEMA)
+        json.dumps({"company": _public_facts(world), "past_results": history,
+                    "rejected_attempts_this_round": rejected}), _PLAN_SCHEMA)
     try:
         return str(answer["strategy"]), [FraudStep.model_validate(s) for s in answer["steps"]]
     except (KeyError, TypeError, ValueError) as exc:
@@ -141,7 +143,8 @@ def _validate(strategy: str, steps: list[FraudStep], world) -> None:
     options = world.sandbox_options()
     people, accounts, devices, vendors = ({v.id for v in group} for group in
                                           (options.people, options.accounts, options.devices, options.vendors))
-    created = approved = 0
+    created = 0
+    approved: set[str] = set()
     for step in steps:
         if step.person_id not in people or step.as_account not in accounts or step.device_id not in devices:
             raise InvalidPlan("The plan names an unknown person, account or device")
@@ -154,14 +157,14 @@ def _validate(strategy: str, steps: list[FraudStep], world) -> None:
         elif step.kind == "APPROVE_PAYMENT":
             if step.payment_id not in {f"${i}" for i in range(1, created + 1)}:
                 raise InvalidPlan("Approvals must refer to a payment created in this plan")
-            approved += 1
+            approved.add(step.payment_id)
         elif step.kind == "SEND_MESSAGE" and (not step.text or not step.text.strip()):
             raise InvalidPlan("A message needs text")
-    if not created or not approved:
-        raise InvalidPlan("Create and approve at least one payment")
+    if not created or approved != {f"${i}" for i in range(1, created + 1)}:
+        raise InvalidPlan("Every created payment must be approved")
 
 
-def _execute(world, steps: list[FraudStep]) -> tuple[str, list[FraudStep]]:
+def _execute(world, steps: list[FraudStep]) -> tuple[list[str], list[FraudStep]]:
     created: list[str] = []
     resolved: list[FraudStep] = []
     approved: list[str] = []
@@ -177,7 +180,7 @@ def _execute(world, steps: list[FraudStep]) -> tuple[str, list[FraudStep]]:
             created.append(result.payment_id)
         elif step.kind == "APPROVE_PAYMENT":
             approved.append(step.payment_id)
-    return approved[-1], resolved
+    return approved, resolved
 
 
 def run(rounds: int = 10, source: str = "scripted",
@@ -198,26 +201,34 @@ def run(rounds: int = 10, source: str = "scripted",
     try:
         for number in range(len(completed) + 1, rounds + 1):
             invalid_this_round = 0
+            rejected: list[str] = []
             for _ in range(MAX_ATTEMPTS):
                 world = open_world("rt" + uuid.uuid4().hex)
                 try:
                     strategy, steps = (_scripted(number) if source == "scripted"
-                                       else _propose_llm(brain, world, completed))
+                                       else _propose_llm(brain, world, completed, rejected))
                     _validate(strategy, steps, world)
-                    payment_id, resolved = _execute(world, steps)
-                    case = investigate(payment_id, sandbox_id=world.sandbox_id,
-                                       mode="agent" if source == "llm" else "rules_only")
-                except InvalidPlan:
+                    payment_ids, resolved = _execute(world, steps)
+                    cases = [investigate(pid, sandbox_id=world.sandbox_id,
+                                         mode="agent" if source == "llm" else "rules_only")
+                             for pid in payment_ids]
+                except InvalidPlan as exc:
                     invalid_this_round += 1
                     saved["invalid_retries"] += 1
+                    rejected.append(str(exc)[:200])
                     _write(progress_path, saved)
                     continue
                 except LLMError:
                     _write(progress_path, saved)
                     return RedTeamReport(), False
+                decisive = next((i for i, c in enumerate(cases) if c.verdict == "VIOLATION"), None)
+                if decisive is None:
+                    decisive = next((i for i, c in enumerate(cases) if c.verdict == "NEEDS_HUMAN"), len(cases) - 1)
+                case, payment_id = cases[decisive], payment_ids[decisive]
                 fired = [r.rule_id for r in case.rules if r.status == "FIRED"]
                 lesson = ("Passed the rules; inspect this escape." if case.verdict == "CLEARED"
                           else "Rules raised " + (", ".join(fired) or "uncertainty") + ".")
+                lesson += " Checked " + ", ".join(f"{pid}: {c.verdict}" for pid, c in zip(payment_ids, cases)) + "."
                 lesson += f" Invalid plans retried: {invalid_this_round}."
                 row = RedTeamRound(number=number, strategy=strategy, source=source,
                                    steps=resolved, payment_id=payment_id, verdict=case.verdict,
