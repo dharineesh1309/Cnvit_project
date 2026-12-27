@@ -11,7 +11,7 @@
 How it was checked: a scripted browser at 1366x768 and 390x844 went through a full case, an approval, a ready-made attack, a hand-made plan, a refresh
 in the middle of a run and a missing case, with an accessibility scan of every screen.
 
-**Doing now:** -
+**Doing now:** In progress on giri/investigation-workspace: printable case reports, stream recovery and reduced-motion-aware step transitions. The production build and 157 pytest tests passed. The PR check passed. One dependency deprecation warning remains.
 
 **Needs from others:** -
 
@@ -19,3 +19,9 @@ in the middle of a run and a missing case, with an accessibility scan of every s
 
 **Changed from the brief** (what, why it is stronger, how it was checked): colours have one meaning each. Amber is a person,
 blue is a login or a computer, so "two logins, one person" can be seen without reading. Please keep them that way.
+
+**Printable reports:** In progress. Added a print view using the case data already returned by the API. Print styling removes navigation and controls and retains evidence and simulated-action labels. Verified with the production build. Browser print preview still needs a visual check.
+
+**Recovery and motion:** In progress. A stalled reconnect now surfaces the existing retry control after 15 seconds. New investigation steps animate only when reduced motion is not requested. Build, pytest and check_pr passed. Browser tooling timed out during this session, so visual verification remains pending. Deployment and Stage 2 remain pending human approval and the section 11 prerequisites.
+
+**Browser check (Dharineesh, 27 Dec):** case reports, step animation and every screen passed at laptop and phone size, and the printed report was read page by page. The stall timer restarted on every failed retry, so it never ended while the server was down. It now starts once; checked by stopping the server in the middle of a run.

@@ -27,19 +27,34 @@ export const api = {
   redTeam: () => call<RedTeamReport>("/redteam"),
 };
 
-/** Streams one investigation. Returns a function that stops listening. */
+/** Streams one investigation. Reconnect automatically, then surface a retry if the connection stays down. */
 export function watchRun(runId: string, onEvent: (e: StepEvent) => void, onLost: () => void): () => void {
   const src = new EventSource(`/api/runs/${runId}/events`);
   let last = 0;
+  let timeout = 0;
+  const close = () => {
+    window.clearTimeout(timeout);
+    src.close();
+  };
+  const lost = () => {
+    close();
+    onLost();
+  };
+  src.onopen = () => {
+    window.clearTimeout(timeout);
+    timeout = 0;
+  };
   src.onmessage = (m) => {
-    const e: StepEvent = JSON.parse(m.data);
-    if (e.seq <= last) return; // the stream replays after a reconnect
+    let e: StepEvent;
+    try { e = JSON.parse(m.data); } catch { lost(); return; }
+    if (e.seq <= last) return;
     last = e.seq;
     onEvent(e);
-    if (e.type === "done") src.close();
+    if (e.type === "done") close();
   };
   src.onerror = () => {
-    if (src.readyState === EventSource.CLOSED) onLost();
+    if (src.readyState === EventSource.CLOSED) lost();
+    else if (!timeout) timeout = window.setTimeout(lost, 15000); // once: the browser retries every few seconds, and each retry fails here
   };
-  return () => src.close();
+  return close;
 }
