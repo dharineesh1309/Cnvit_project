@@ -7,7 +7,8 @@
 - One run per case: reconnecting or pressing twice joins the same run. Actions run once, only after approval.
 - Public demo limits (`limits.py`): 15 AI runs per visitor in 10 minutes, 3 AI runs at once, 400 AI calls a day, 20 alerts an hour.
   Past an AI limit the fixed checklist runs instead and says why, so nobody is locked out.
-- The main demo is shared, so a decided case can be decided again after 10 minutes.
+- The main demo is shared, so a case goes back to "not checked yet" five minutes after it was last checked or decided. Every visitor can watch the AI work live.
+- An approval from another colleague's own computer goes to a person. The approver's name and time are kept on the case.
 
 **Doing now:** attacking our own rules, and checking the full journey as `world/` and `frontend/` arrive.
 

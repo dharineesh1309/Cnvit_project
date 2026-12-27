@@ -40,6 +40,14 @@ def on_makers_device(f: Facts) -> list[EvidenceRecord]:
             and (s and d == s.data.get("device_id") or maker and f.find("get_device", device_id=d, employee_id=maker))]
 
 
+def on_colleagues_device(f: Facts) -> EvidenceRecord | None:
+    """The personal computer the approval came from, when it is assigned to somebody other than the approver."""
+    p = f.payment
+    s, approver = f.session(p.approved_by_account, when(p.approved_at)), f.owner(p.approved_by_account)[0]
+    return next((d for d in f.find("get_device", device_id=s.data.get("device_id"), shared=False)
+                 if d.data.get("employee_id") not in (None, approver)), None) if s and approver else None
+
+
 def same_person(f: Facts) -> RuleResult:
     """Did one person both make and approve the payment? A shared device alone is never enough."""
     rid, p, pay = "R1_SAME_PERSON", f.payment, [f.payment_ref]
@@ -127,12 +135,16 @@ def same_person(f: Facts) -> RuleResult:
         return _r(rid, "UNKNOWN", f"{p.approved_by_account} was also used on {makers[0].data['device_id']}, {m_name}'s device, in the "
                                   f"hours before the approval, and the records don't settle whether that was {a_name}.",
                   base + [r.ref for r in makers] + leave + gave + door_refs + ([personal.ref] if personal else []))
-    if gave and not present:
-        return _r(rid, "UNKNOWN", f"The devices differ, but {a_name} had shared a login with {m_name}.", base + gave + leave)
+    if gave:                                              # being in the office doesn't take the offer back
+        return _r(rid, "UNKNOWN", f"The devices differ, but {a_name} had shared a login with {m_name}, so ask {a_name} whether they approved this.",
+                  base + gave + leave + present)
     if leave and not f.looked("search_messages"):
         return _r(rid, "UNKNOWN", f"{a_name}'s login approved this while {a_name} was on leave. Messages still need checking for a shared login.", base + leave)
     if not leave_known:
         return _r(rid, "UNKNOWN", f"We still need to check whether {a_name} was on leave.", base)
+    if colleague := on_colleagues_device(f):
+        return _r(rid, "UNKNOWN", f"{a_name}'s login approved this from {device}, which is {f.name(colleague.data['employee_id'])}'s own computer. "
+                                  f"Ask {a_name} whether they approved this.", base + [colleague.ref] + leave + present)
     note = f" {a_name} was on leave but used a separate device." if leave else ""
     return _r(rid, "NOT_FIRED", f"{m_name}'s and {a_name}'s logins used separate devices, and nothing suggests a borrowed login.{note}",
               base + leave + present)

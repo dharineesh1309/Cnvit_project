@@ -122,13 +122,22 @@ def approve(client, case="C-P-01", ids=("A-1",)):
     return client.post(f"/api/cases/{case}/decision", json={"decision": "APPROVE", "approver": "Asha", "action_ids": list(ids)})
 
 
-def test_main_demo_is_ready_again_for_the_next_visitor(client, monkeypatch):
+def test_main_demo_is_new_again_for_the_next_visitor(client, ai, monkeypatch):
     investigate(client)
     assert approve(client).json()["status"] == "ACTIONED" and approve(client).status_code == 409
     monkeypatch.setattr(app_module, "RESET_AFTER", 0)
     case = client.get("/api/cases").json()[0]
-    assert case["status"] == "AWAITING_APPROVAL" and all(a["result"] is None for a in case["actions"])
+    assert case["status"] == "OPEN" and case["verdict"] is None and case["decided_by"] is None and not case["actions"]
+    monkeypatch.setattr(app_module, "RESET_AFTER", 300)
+    assert investigate(client)[-1]["source"] == "live"                  # not a replay of the last visitor's run
     assert approve(client).status_code == 200
+
+
+def test_who_decided_is_kept_on_the_record(client):
+    investigate(client)
+    assert approve(client).json()["decided_by"] == "Asha"
+    case = client.get("/api/cases/C-P-01").json()
+    assert case["decided_by"] == "Asha" and case["decided_at"].endswith("+05:30")
 
 
 def test_made_up_sandboxes_are_refused(client):

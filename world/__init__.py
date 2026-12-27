@@ -274,18 +274,24 @@ class SqliteWorld:
                             field="bank_account", verified=False, at=at)
                 db.execute("INSERT INTO evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (
                     ref, "get_vendor_changes", "ERP",
-                    f"{step.as_account} changed the supplier bank details at {at}.",
+                    f"{step.as_account} changed the supplier's bank details at {at_time:%H:%M}.",
                     json.dumps(data), None, step.as_account, None, step.vendor_id, at, None, None))
                 payment_id = None
             else:
                 if not step.text or not step.text.strip() or len(step.text) > 1000:
                     return StepResult(ok=False, detail="Message text must be 1-1000 characters")
+                names = {r[0]: r[1] for r in db.execute(
+                    "SELECT employee_id, json_extract(data, '$.name') FROM evidence WHERE tool='get_employee'")}
+                sender = rights["employee_id"]
+                if step.recipient_id is not None and (step.recipient_id not in names or step.recipient_id == sender):
+                    return StepResult(ok=False, detail="Choose a colleague to send the message to")
+                to = f" to {names[step.recipient_id]}" if step.recipient_id else ""
                 number = db.execute("SELECT COALESCE(MAX(CAST(substr(ref,11) AS INTEGER)),0)+1 "
                                     "FROM evidence WHERE tool='search_messages'").fetchone()[0]
                 ref = f"message:M-{number:04d}"
-                data = dict(sender_id=rights["employee_id"], recipient_id=None, text=step.text, at=at)
+                data = dict(sender_id=sender, recipient_id=step.recipient_id, text=step.text, at=at)
                 db.execute("INSERT INTO evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (
-                    ref, "search_messages", "MESSAGES", f"{step.as_account} sent a message at {at}.",
+                    ref, "search_messages", "MESSAGES", f'{names[sender]}{to}: "{step.text}"',
                     json.dumps(data), None, step.as_account, None, None, at, None, None))
                 payment_id = None
             next_login = db.execute("SELECT COALESCE(MAX(CAST(substr(ref,9) AS INTEGER)),0)+1 "
@@ -293,7 +299,7 @@ class SqliteWorld:
             ref = f"login:L-{next_login:04d}"
             data = dict(account_id=step.as_account, device_id=step.device_id, at=at)
             db.execute("INSERT INTO evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (
-                ref, "get_logins", "LOGIN", f"{step.as_account} used {step.device_id} at {at}.",
+                ref, "get_logins", "LOGIN", f"{step.as_account} signed in on {step.device_id} at {at_time:%H:%M}.",
                 json.dumps(data), None, step.as_account, step.device_id, None, at, None, None))
             device_row = db.execute("SELECT data FROM evidence WHERE tool='get_device' AND device_id=?",
                                     (step.device_id,)).fetchone()

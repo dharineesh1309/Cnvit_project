@@ -189,6 +189,18 @@ def test_shared_login_messages(text, expected):
     assert rules.shares_login(text) is expected
 
 
+def test_an_approval_from_another_colleagues_laptop_goes_to_a_person():
+    c = Company()
+    c.rows["get_device"][1] = dict(device_id="LT-2", employee_id="E3", shared=False)
+    assert c.check(R1) == "UNKNOWN"
+    c.rows["get_device"][1]["shared"] = True                    # a finance desk is nobody's own computer
+    assert c.check(R1) == "NOT_FIRED"
+
+
+def test_handing_over_a_login_counts_even_from_the_office():
+    assert Company().says("use my login").check(R1) == "UNKNOWN"
+
+
 def test_only_the_approvers_own_words_to_the_maker_count():
     base = lambda: Company().vikram_absent()  # noqa: E731
     assert base().says("use my login", sender="E1", recipient="E2").check(R1) == "NOT_FIRED"

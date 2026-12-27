@@ -17,6 +17,8 @@ Bodies are the models in `models.py` (TypeScript: `types.ts`). Errors are `{"det
 | GET `/api/access-risks` | | `AccessRisk[]`, main demo company only (stage 2) |
 | GET `/api/redteam` | | `RedTeamReport` (stage 2) |
 
+- `Case.decided_by` and `decided_at` are set once a person approves or declines.
+- Main demo cases go back to `OPEN` five minutes after they were last investigated or decided, so each visitor can watch a live run.
 - Event streams replay from `seq` 1 when a client reconnects, so ignore any `seq` already seen.
 - Close the `EventSource` on `done`. Otherwise the browser reconnects forever.
 - Everything else is served from `frontend/dist`, so the whole product is one deployed app.
