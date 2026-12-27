@@ -8,7 +8,9 @@ const TABS = [["", "Cases"], ["beat", "Try to beat it"], ["exam", "Results"]] as
 
 /** The address after "#/" is the screen, so refresh, back and shared links all work. */
 function useRoute() {
-  const read = () => window.location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+  const read = () => window.location.hash.replace(/^#\/?/, "").split("/").map((part) => {
+    try { return decodeURIComponent(part); } catch { return part; } // a mangled link still opens
+  });
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const change = () => {

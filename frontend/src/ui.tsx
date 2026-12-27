@@ -85,4 +85,11 @@ export function Cited({ text, known, ...ref }: { text: string; known: Set<string
   return <>{parts}{text.slice(last)}</>;
 }
 
+/** Who was really at the keyboard in a practice company. Kept in this browser only: the agent is never told. */
+export interface Truth { maker: string; approver: string }
+export const truth = {
+  save: (caseId: string, t: Truth) => { try { sessionStorage.setItem(`truth:${caseId}`, JSON.stringify(t)); } catch { /* private window */ } },
+  read: (caseId: string): Truth | null => { try { return JSON.parse(sessionStorage.getItem(`truth:${caseId}`) ?? "null"); } catch { return null; } },
+};
+
 export const people = (c: Case) => [c.payment.created_by_account, c.payment.approved_by_account ?? "nobody"] as const;

@@ -44,6 +44,7 @@ export function CaseReport({ c }: { c: Case }) {
       </section>
       <section>
         <h2>Actions</h2>
+        <p>{c.decided_by ? `${c.status === "REJECTED" ? "Declined" : "Approved"} by ${c.decided_by}, ${date(c.decided_at)} ${clock(c.decided_at)} IST` : "Nobody has decided yet."}</p>
         {c.actions.length ? <ul>{c.actions.map((a) => <li key={a.action_id}>
           <strong>{a.kind.replaceAll("_", " ")} · {a.target}</strong>
           <p>{a.reason}</p>

@@ -30,6 +30,9 @@ def _wanted(f: Facts) -> Iterator[tuple[str, dict[str, Any]]]:
         for s in f.sessions(p.approved_by_account, approved):       # all of them: the latest may be there to hide another
             if s.data.get("device_id"):
                 yield "get_device", {"device_id": s.data["device_id"]}
+                for d in f.find("get_device", device_id=s.data["device_id"], shared=False):     # whose laptop is it?
+                    if d.data.get("employee_id"):
+                        yield "get_employee", {"employee_id": d.data["employee_id"]}
         yield "get_leave", {"employee_id": approver, "date": day(approved)}
         yield "get_door_access", {"employee_id": approver, "date": day(approved)}
         yield "search_messages", {"query": MESSAGE_WORDS, "employee_id": approver,

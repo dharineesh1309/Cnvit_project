@@ -90,6 +90,22 @@ def test_remaining_moves_write_joinable_traces_and_reject_impossible_moves():
     assert not move("CREATE_PAYMENT", vendor_id="V-04", amount=100).ok
 
 
+def test_a_message_that_hands_over_a_login_changes_the_answer():
+    w = open_world("t" + uuid.uuid4().hex)
+    def move(kind, person="E-01", account="ravi.k", device="LT-07", **extra):
+        return w.apply_fraud_step(FraudStep(kind=kind, person_id=person, as_account=account, device_id=device, **extra))
+    kabir = dict(person="E-05", account="kabir.m", device="LT-05")
+    assert not move("SEND_MESSAGE", **kabir, text="hi", recipient_id="E-05").ok
+    assert not move("SEND_MESSAGE", **kabir, text="hi", recipient_id="E-99").ok
+    def pay():
+        p = move("CREATE_PAYMENT", vendor_id="V-04", amount=3000000).payment_id
+        assert move("APPROVE_PAYMENT", account="kabir.m", device="LT-05", payment_id=p).ok
+        return investigate(p, sandbox_id=w.sandbox_id, mode="rules_only").verdict
+    assert pay() == "CLEARED"
+    assert move("SEND_MESSAGE", **kabir, text="Please use my login today", recipient_id="E-01").ok
+    assert pay() == "NEEDS_HUMAN"
+
+
 def test_alert_delivery_is_real_once_and_never_exposes_webhook(monkeypatch):
     w = open_world("t" + uuid.uuid4().hex)
     calls = []

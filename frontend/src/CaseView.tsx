@@ -5,7 +5,7 @@ import { Keys } from "./Keys";
 import { CaseReport } from "./CaseReport";
 import { EvidenceMap } from "./Map";
 import {
-  Cited, clock, date, message, money, people, Problem, Ref, RULE_STATUS, RULES, STATUS, SYSTEM, tone, VERDICT,
+  Cited, clock, date, message, money, people, Problem, Ref, RULE_STATUS, RULES, STATUS, SYSTEM, tone, truth, VERDICT,
 } from "./ui";
 import { useRun } from "./useRun";
 
@@ -90,6 +90,7 @@ export function CaseView({ id }: { id: string }) {
 
       {done && <CaseReport c={done} />}
       {done && <Answer c={done} {...picking} />}
+      {done && <Reveal c={done} />}
 
       <div className={`split${run.running ? " running" : ""}`}>
         <section aria-labelledby="trail-h">
@@ -134,6 +135,25 @@ function Answer({ c, ...picking }: { c: Case } & Picking) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Practice companies only: the visitor knows who was really typing, so say whether the agent got it right. */
+function Reveal({ c }: { c: Case }) {
+  const t = c.sandbox_id ? truth.read(c.case_id) : null;
+  if (!t?.maker || !t.approver) return null;
+  const one = t.maker === t.approver, cleared = c.verdict === "CLEARED";
+  const spotted = c.rules.some((r) => r.rule_id === "R1_SAME_PERSON" && r.status !== "NOT_FIRED");
+  return (
+    <section className="panel" aria-labelledby="real-h">
+      <h2 id="real-h">{one ? (cleared ? "You beat us" : "You were stopped") : "What really happened"}</h2>
+      <p>{one ? `${t.maker} really made both moves, using two logins.` : `${t.maker} created it and ${t.approver} approved it. They really were two people.`}{" "}
+        {one ? (cleared ? "This check found nothing that gave it away."
+            : spotted ? "The agent noticed that the two logins may be one person." : "It was stopped by a different rule, not because of the borrowed login.")
+          : cleared ? "The agent was right to leave them alone."
+          : spotted ? "The records left room for doubt, so the agent asked for a person to check." : "It was stopped by a different rule."}</p>
+      <p className="fine">The agent was never told this. Only your browser knows.</p>
     </section>
   );
 }
@@ -209,8 +229,9 @@ function Approval({ c, onDone }: { c: Case; onDone: (c: Case) => void }) {
     } catch (e) {
       // someone else may have decided while this form was open: show their outcome, not a dead form
       const now = await api.case(c.case_id).catch(() => null);
-      const late = now && now.status !== "AWAITING_APPROVAL";
-      setError(late ? "Someone else decided this first. This is what they chose." : message(e));
+      const late = now && (now.status === "ACTIONED" || now.status === "REJECTED");
+      setError(late ? "Someone else decided this first. This is what they chose."
+        : now && !now.verdict ? "This shared case was reset for the next visitor. Press “Watch it again” to check it again." : message(e));
       if (late) onDone(now);
     } finally {
       setBusy(false);
@@ -221,6 +242,7 @@ function Approval({ c, onDone }: { c: Case; onDone: (c: Case) => void }) {
     <section className="panel" aria-labelledby="act-h">
       <h2 id="act-h">{open ? "Your decision" : c.status === "REJECTED" ? "Closed without action" : "What was done"}</h2>
       {open && <p className="fine">Nothing happens until you approve it.</p>}
+      {c.decided_by && <p className="fine">Decided by {c.decided_by} at {clock(c.decided_at)}, {date(c.decided_at)}.</p>}
       <ul className="actions">
         {c.actions.filter((a) => open || a.result || c.status !== "ACTIONED").map((a) => (
           <li key={a.action_id}>

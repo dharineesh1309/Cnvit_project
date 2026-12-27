@@ -17,7 +17,9 @@ the record behind every claim, and does nothing until a person approves.
 1. Open **See the borrowed login case** and press **Investigate**. Watch the agent choose what to check next.
 2. Read the verdict. Click any blue reference to see the record it came from.
 3. Approve or decline what it suggests. Nothing happens before that.
-4. Go to **Try to beat it**, get your own copy of the company, and try to get a bad payment through.
+4. Press **Print case report** for a copy with the evidence and who decided.
+5. Go to **Try to beat it**, get your own copy of the company, and try to get a bad payment through. Afterwards the screen says
+   what really happened. The agent is never told.
 
 Every person, company and payment is made up. Holding a payment and locking a login are simulated, and the screen says so.
 
@@ -57,7 +59,7 @@ messages in Hinglish and Tamil, and text that orders the AI to clear a bad payme
 | AI agent, choosing its own checks | 26 of 26 |
 | Fixed checklist, no AI | 24 of 26 |
 
-Run live on 26 December 2026. The full table is on the site under **Results**.
+Run live on 27 December 2026, on the current rules. The full table is on the site under **Results**.
 
 The checklist looks for phrases like "my login". It cleared the two payments where someone handed over an open session in
 other words, such as *"Finance desk pe mera wala khula hi hai... Tu hi approve maar dena"* (mine is already open at the
@@ -66,11 +68,13 @@ finance desk, you just approve it). The AI understood both.
 How far to trust this:
 
 - We wrote the cases ourselves, and the rules in code decide the verdict in both columns.
-- The first run scored 25. The miss showed that our message search was too narrow, so we fixed it and ran the exam again.
+- The first run, on 26 December, scored 25. The miss showed that our message search was too narrow, so we fixed it and ran the exam again.
 - On 10 new messages nothing had been tuned on, the AI judged 8 correctly and the checklist 6. We then fixed the cause of both misses.
 
 ## What it can still miss
 
+- A borrowed login used on its owner's own laptop, with no message about it. The records are the same as if the owner did it.
+- A borrowed login used on the shared finance desk while its owner is in the office. Two honest people leave the same records.
 - Messages are found by searching for words, so a handover that uses none of them is missed.
 - A payment split into smaller ones is only noticed when one login makes them all, to one supplier, within 72 hours.
 - Approving from your own laptop while on leave is allowed if nothing else looks odd, because people do work from home.

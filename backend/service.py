@@ -69,7 +69,7 @@ def triage(payment_id: str) -> Optional[Case]:
     alerts = [r for r in rules.evaluate(f) if r.status != "NOT_FIRED"]
     if p.approved_by_account:
         made, okd = f.session(p.created_by_account, when(p.created_at)), f.session(p.approved_by_account, when(p.approved_at))
-        if made and okd and okd.data.get("device_id") and not rules.on_makers_device(f):                                 # two devices: "leave not checked yet" is not a reason for an alert
+        if made and okd and okd.data.get("device_id") and not rules.on_makers_device(f) and not rules.on_colleagues_device(f):                                 # two devices: "leave not checked yet" is not a reason for an alert
             alerts = [r for r in alerts if r.rule_id != "R1_SAME_PERSON" or r.status == "FIRED"]
     return case.model_copy(update={"rules": alerts, "evidence": list(f.evidence.values())}) if alerts else None
 
