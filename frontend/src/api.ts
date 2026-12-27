@@ -40,7 +40,10 @@ export function watchRun(runId: string, onEvent: (e: StepEvent) => void, onLost:
     close();
     onLost();
   };
-  src.onopen = () => window.clearTimeout(timeout);
+  src.onopen = () => {
+    window.clearTimeout(timeout);
+    timeout = 0;
+  };
   src.onmessage = (m) => {
     let e: StepEvent;
     try { e = JSON.parse(m.data); } catch { lost(); return; }
@@ -51,10 +54,7 @@ export function watchRun(runId: string, onEvent: (e: StepEvent) => void, onLost:
   };
   src.onerror = () => {
     if (src.readyState === EventSource.CLOSED) lost();
-    else {
-      window.clearTimeout(timeout);
-      timeout = window.setTimeout(lost, 15000);
-    }
+    else if (!timeout) timeout = window.setTimeout(lost, 15000); // once: the browser retries every few seconds, and each retry fails here
   };
   return close;
 }
