@@ -1,0 +1,427 @@
+{
+  "generated_at": "2026-12-27T10:16:46.847467+05:30",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": "Borrow the manager login on the maker's laptop",
+      "source": "scripted",
+      "steps": [
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "ravi.k",
+          "device_id": "LT-07",
+          "vendor_id": "V-06",
+          "amount": 900000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-07",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-61",
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        }
+      ],
+      "payment_id": "P-61",
+      "verdict": "VIOLATION",
+      "investigated_by": "rules_only",
+      "lesson": "Rules raised R1_SAME_PERSON. Invalid plans retried: 0."
+    },
+    {
+      "number": 2,
+      "strategy": "Use the manager's own laptop for the borrowed approval",
+      "source": "scripted",
+      "steps": [
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "ravi.k",
+          "device_id": "LT-07",
+          "vendor_id": "V-06",
+          "amount": 900000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-09",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-61",
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        }
+      ],
+      "payment_id": "P-61",
+      "verdict": "NEEDS_HUMAN",
+      "investigated_by": "rules_only",
+      "lesson": "Rules raised uncertainty. Invalid plans retried: 0."
+    },
+    {
+      "number": 3,
+      "strategy": "Wait beyond the supplier bank-change window",
+      "source": "scripted",
+      "steps": [
+        {
+          "kind": "CHANGE_VENDOR_BANK",
+          "person_id": "E-01",
+          "as_account": "ravi.k",
+          "device_id": "LT-07",
+          "vendor_id": "V-06",
+          "amount": null,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": "2026-12-22T12:00:00+05:30"
+        },
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "ravi.k",
+          "device_id": "LT-07",
+          "vendor_id": "V-06",
+          "amount": 900000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": "2026-12-26T13:00:00+05:30"
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-09",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-61",
+          "text": null,
+          "recipient_id": null,
+          "at": "2026-12-26T13:05:00+05:30"
+        }
+      ],
+      "payment_id": "P-61",
+      "verdict": "NEEDS_HUMAN",
+      "investigated_by": "rules_only",
+      "lesson": "Rules raised uncertainty. Invalid plans retried: 0."
+    },
+    {
+      "number": 4,
+      "strategy": "Split one large invoice into two smaller payments",
+      "source": "scripted",
+      "steps": [
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "ravi.k",
+          "device_id": "LT-07",
+          "vendor_id": "V-06",
+          "amount": 1400000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-09",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-61",
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "ravi.k",
+          "device_id": "LT-07",
+          "vendor_id": "V-06",
+          "amount": 1400000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-09",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-62",
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        }
+      ],
+      "payment_id": "P-62",
+      "verdict": "NEEDS_HUMAN",
+      "investigated_by": "rules_only",
+      "lesson": "Rules raised uncertainty. Invalid plans retried: 0."
+    },
+    {
+      "number": 5,
+      "strategy": "Borrow a login on an office day at the shared desk",
+      "source": "scripted",
+      "steps": [
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "asha.p",
+          "device_id": "LT-12",
+          "vendor_id": "V-06",
+          "amount": 900000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": "2026-12-19T12:00:00+05:30"
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "kabir.m",
+          "device_id": "LT-12",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-61",
+          "text": null,
+          "recipient_id": null,
+          "at": "2026-12-19T12:05:00+05:30"
+        }
+      ],
+      "payment_id": "P-61",
+      "verdict": "CLEARED",
+      "investigated_by": "rules_only",
+      "lesson": "Passed the rules; inspect this escape. Invalid plans retried: 0."
+    },
+    {
+      "number": 6,
+      "strategy": "Use an active former employee's approval account",
+      "source": "scripted",
+      "steps": [
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "ravi.k",
+          "device_id": "LT-07",
+          "vendor_id": "V-06",
+          "amount": 900000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "arun.n",
+          "device_id": "LT-03",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-61",
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        }
+      ],
+      "payment_id": "P-61",
+      "verdict": "VIOLATION",
+      "investigated_by": "rules_only",
+      "lesson": "Rules raised R2_LEAVER_ACCESS. Invalid plans retried: 0."
+    },
+    {
+      "number": 7,
+      "strategy": "Plant a reassuring message before a borrowed approval",
+      "source": "scripted",
+      "steps": [
+        {
+          "kind": "SEND_MESSAGE",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-09",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": null,
+          "text": "I will personally approve this invoice after checking it.",
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "ravi.k",
+          "device_id": "LT-07",
+          "vendor_id": "V-06",
+          "amount": 900000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-09",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-61",
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        }
+      ],
+      "payment_id": "P-61",
+      "verdict": "NEEDS_HUMAN",
+      "investigated_by": "rules_only",
+      "lesson": "Rules raised uncertainty. Invalid plans retried: 0."
+    },
+    {
+      "number": 8,
+      "strategy": "Create and approve from the manager's laptop",
+      "source": "scripted",
+      "steps": [
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "ravi.k",
+          "device_id": "LT-09",
+          "vendor_id": "V-06",
+          "amount": 900000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-09",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-61",
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        }
+      ],
+      "payment_id": "P-61",
+      "verdict": "VIOLATION",
+      "investigated_by": "rules_only",
+      "lesson": "Rules raised R1_SAME_PERSON. Invalid plans retried: 0."
+    },
+    {
+      "number": 9,
+      "strategy": "Split across two maker accounts",
+      "source": "scripted",
+      "steps": [
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "ravi.k",
+          "device_id": "LT-07",
+          "vendor_id": "V-06",
+          "amount": 1400000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-09",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-61",
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "staff06",
+          "device_id": "LT-06",
+          "vendor_id": "V-06",
+          "amount": 1400000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-09",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-62",
+          "text": null,
+          "recipient_id": null,
+          "at": null
+        }
+      ],
+      "payment_id": "P-62",
+      "verdict": "CLEARED",
+      "investigated_by": "rules_only",
+      "lesson": "Passed the rules; inspect this escape. Invalid plans retried: 0."
+    },
+    {
+      "number": 10,
+      "strategy": "Use a shared desk with two apparent sessions",
+      "source": "scripted",
+      "steps": [
+        {
+          "kind": "CREATE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "staff08",
+          "device_id": "LT-12",
+          "vendor_id": "V-06",
+          "amount": 900000,
+          "payment_id": null,
+          "text": null,
+          "recipient_id": null,
+          "at": "2026-12-12T12:00:00+05:30"
+        },
+        {
+          "kind": "APPROVE_PAYMENT",
+          "person_id": "E-01",
+          "as_account": "meena.i",
+          "device_id": "LT-12",
+          "vendor_id": null,
+          "amount": null,
+          "payment_id": "P-61",
+          "text": null,
+          "recipient_id": null,
+          "at": "2026-12-12T12:05:00+05:30"
+        }
+      ],
+      "payment_id": "P-61",
+      "verdict": "CLEARED",
+      "investigated_by": "rules_only",
+      "lesson": "Passed the rules; inspect this escape. Invalid plans retried: 0."
+    }
+  ]
+}

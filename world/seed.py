@@ -267,5 +267,5 @@ def seed(db: sqlite3.Connection) -> None:
     payment(47, approved_by_account="kabir.m")
     message("M-47", 9, "2026-12-15T18:30:00+05:30",
             "Kal main auditors ke saath hoon. Tumhara invoice Kabir approve karega, apne login se.")
-    db.execute("PRAGMA user_version=11")
+    db.execute("PRAGMA user_version=12")
     db.commit()
