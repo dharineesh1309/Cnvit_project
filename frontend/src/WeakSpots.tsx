@@ -10,6 +10,13 @@ const KINDS: [AccessRisk["kind"], string, string, string][] = [
   ["SHARED_LOGIN", "One login, maybe several people", "It was used on someone else's laptop while its owner was on leave, or in two cities within half an hour.", "Needs a check"],
 ];
 
+const RIGHTS: Record<string, string> = { CREATE_PAYMENT: "create payments", EDIT_VENDOR: "change supplier details", APPROVE_PAYMENT: "approve payments" };
+/** What a login may do is the proof here, so it is said in words beside the record. */
+const allowed = (r: EvidenceRecord) => {
+  const can = ((r.data.rights as string[] | undefined) ?? []).flatMap((x) => RIGHTS[x] ?? []);
+  return can.length ? ` It can ${can.join(", ").replace(/, ([^,]*)$/, " and $1")}.` : "";
+};
+
 /** Approval lent for a holiday and never taken back. */
 const lent = (r: EvidenceRecord) => {
   const h = r.data.handover as { ends_at?: string; revoked?: boolean } | undefined;
@@ -27,7 +34,7 @@ export function WeakSpots() {
 
   return (
     <section className="pane glass weak" id="weak-spots" aria-labelledby="weak-h">
-      <h2 id="weak-h">Weak spots, before anyone uses them</h2>
+      <h2 id="weak-h">Weak spots to close</h2>
       {error ? <Problem text={error} retry={load} />
         : !risks ? <div className="skeleton" role="status"><span className="visually-hidden">Loading weak spots</span></div>
         : !risks.length ? <p className="empty">Nobody has more access than they should.</p>
@@ -48,7 +55,7 @@ export function WeakSpots() {
                         {r.records.map(lent).filter(Boolean).map((t) => <p key={t}>{t}</p>)}
                         <ul className="proof">
                           {r.records.map((e) => (
-                            <li key={e.ref}><span className="fine">{SYSTEM[e.system]}</span><span>{e.summary}</span>
+                            <li key={e.ref}><span className="fine">{SYSTEM[e.system]}</span><span>{e.summary}{allowed(e)}</span>
                               <span className="measured fine">{e.data.at ? `${clock(e.data.at)}, ${date(e.data.at)}` : ""}</span></li>
                           ))}
                         </ul>
