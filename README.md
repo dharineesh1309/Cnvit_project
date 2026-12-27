@@ -18,10 +18,15 @@ the record behind every claim, and does nothing until a person approves.
 
 1. Open **See the borrowed login case** and press **Investigate**. Watch the agent choose what to check next.
 2. Read the verdict. Click any blue reference to see the record it came from.
-3. Approve or decline what it suggests. Nothing happens before that.
+3. Enter a name, then approve or decline what it suggests. Nothing happens before that.
 4. Press **Print case report** for a copy with the evidence and who decided.
 5. Go to **Try to beat it**, get your own copy of the company, and try to get a bad payment through. Afterwards the screen says
    what really happened. The agent is never told.
+6. On the first screen, press **See the weak spots**: logins that could be misused before any payment is made. Approve a fix
+   and the scan runs again.
+
+The **About** page has a diagram of one case and how it was solved. The shared cases and fixes start fresh after five minutes.
+If someone just ran a case, you see their run, marked **Recorded**.
 
 Every person, company and payment is made up. Holding a payment and locking a login are simulated, and the screen says so.
 
@@ -72,6 +77,11 @@ How far to trust this:
 - We wrote the cases ourselves, and the rules in code decide the verdict in both columns.
 - The first run, on 26 December, scored 25. The miss showed that our message search was too narrow, so we fixed it and ran the exam again.
 - On 10 new messages nothing had been tuned on, the AI judged 8 correctly and the checklist 6. We then fixed the cause of both misses.
+
+We also built a larger made-up company, with 500 people and 20,000 payments, and hid 100 frauds in it. Using the rules without
+AI, we checked those 100 and a sample of 100 ordinary payments. All 100 frauds were caught. Of the ordinary payments, 93 were
+cleared, 7 were sent to a person and none was called a violation. The frauds follow patterns we wrote, so this tests the rules
+at a larger scale, not against fraud nobody has thought of. To run it again: `python -m world.eval.stress`.
 
 ## What it can still miss
 
