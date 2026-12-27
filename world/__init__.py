@@ -15,6 +15,7 @@ from typing import Any
 from contract.models import (AccessRisk, ActionResult, EvidenceRecord, FraudStep, Option,
                              Payment, SandboxOptions, StepResult, ToolResult)
 from contract.world_api import TOOLS
+from world.access import scan as scan_access_risks
 from world.seed import seed
 
 DATA = Path(__file__).parent / "_data"
@@ -45,7 +46,7 @@ def _open_world_locked(sandbox_id: str | None) -> "SqliteWorld":
     else:
         with closing(sqlite3.connect(path)) as db:
             with db:
-                if db.execute("PRAGMA user_version").fetchone()[0] < 12:
+                if db.execute("PRAGMA user_version").fetchone()[0] < 13:
                     seed(db)
     if created and sandbox_id is not None:
         sandboxes = sorted(DATA.glob("sandbox_*.sqlite"), key=lambda p: p.stat().st_mtime)
@@ -313,4 +314,5 @@ class SqliteWorld:
         return StepResult(ok=True, detail=f"{step.kind} recorded", payment_id=payment_id)
 
     def access_risks(self) -> list[AccessRisk]:
-        return []
+        with self._db() as db:
+            return scan_access_risks(db)

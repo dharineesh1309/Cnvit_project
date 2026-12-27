@@ -2,7 +2,7 @@
 
 **Done:** In progress: SQLite-backed first borrowed-login case with nine read-only lookups, private sandbox, create/approve steps and simulated actions. Seed expanded to 25 employees, 30 accounts, 25 devices, 12 suppliers, 60 payments and two weeks of activity. Borrowed login, leaver account and innocent shared desk have focused rule checks.
 
-**Doing now:** Stage 2 A, the red-team runner, is in progress on `sanjay/redteam`. Stage 2 B (`access_risks`) follows after A is merged and checked in the deployed app.
+**Doing now:** Stage 2 B, `access_risks`, is in progress on a fresh branch from `origin/main`. Stage 2 A merged in PR #24; its live LLM path awaits a working key.
 
 **Needs from others:** -
 
@@ -27,3 +27,5 @@
 **Seed migration:** Seed version 12 refreshes companies created before the Hinglish and Tamil cases were added. It restores the missing records while retaining actions. A version-11 upgrade test checks both, and the full suite was run against an existing company database.
 
 **Messages in the sandbox (Dharineesh, `hotfix/review-gaps`, 27 Dec):** a message now has a recipient, because the rules only count what the approver told the payment's maker. Sending to yourself or to an unknown person is refused. Checked with a focused test.
+
+**Stage 2 B (in progress):** The access scan combines maker, supplier-change and approval rights across every active account a person controls; records an expired leave handover that still grants approval; checks leaver accounts against later sessions and payments; and flags possible shared logins only with corroborating leave/door evidence or impossible travel between login places. This is stronger than treating any foreign device as proof of sharing, because shared desks and missing swipes do not become accusations. It returns stable refs and factual evidence, without exposing a hidden actor. Seeded examples cover at least two of each risk plus a revoked handover, inactive leaver account and shared-desk lookalikes. Version 13 migrates earlier databases without losing actions. The 170-test full suite passed on current main; a real scan found six rights risks, two leaver risks and three possible shared logins.

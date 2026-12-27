@@ -267,5 +267,54 @@ def seed(db: sqlite3.Connection) -> None:
     payment(47, approved_by_account="kabir.m")
     message("M-47", 9, "2026-12-15T18:30:00+05:30",
             "Kal main auditors ke saath hoon. Tumhara invoice Kabir approve karega, apne login se.")
-    db.execute("PRAGMA user_version=12")
+    # Access-risk examples. Rights are evaluated across all accounts owned by a
+    # person, including an expired handover that was never revoked.
+    def account_field(account, **fields):
+        row = db.execute("SELECT data FROM evidence WHERE ref=?", (f"account:{account}",)).fetchone()
+        data = json.loads(row[0])
+        data.update(fields)
+        db.execute("UPDATE evidence SET data=? WHERE ref=?", (json.dumps(data), f"account:{account}"))
+
+    account_right("staff06.backup", "APPROVE_PAYMENT")
+    account_right("staff10", "APPROVE_PAYMENT")
+    account_field("staff10", handover=dict(from_account="meena.i", right="APPROVE_PAYMENT",
+                                           started_at="2026-12-20T09:00:00+05:30",
+                                           ends_at="2026-12-20T18:00:00+05:30", revoked=False))
+    account_field("staff12", handover=dict(from_account="meena.i", right="APPROVE_PAYMENT",
+                                           started_at="2026-12-18T09:00:00+05:30",
+                                           ends_at="2026-12-18T18:00:00+05:30", revoked=True))
+    account_right("staff24", "APPROVE_PAYMENT")
+    account_field("staff24", active=False)
+    for number, name in ((24, "Aditya Jain"), (25, "Zoya Ansari")):
+        db.execute("UPDATE evidence SET data=json_set(data, '$.exit_date', '2026-12-20'), summary=? "
+                   "WHERE ref=?", (f"{name} left on 20 Dec 2026.", f"employee:E-{number:02d}"))
+    db.execute("DELETE FROM evidence WHERE tool IN ('get_logins', 'get_door_access') "
+               "AND employee_id='E-24' AND substr(at,1,10)>'2026-12-20'")
+    db.execute("DELETE FROM evidence WHERE tool IN ('get_logins', 'get_door_access') "
+               "AND account_id='staff24' AND substr(at,1,10)>'2026-12-20'")
+
+    # A personal laptop during leave, corroborated by its owner's office entry.
+    add("get_leave", "leave:AR-17", "HR", "Neha Bhat was on approved leave on 20 Dec 2026.",
+        employee_id="E-17", start="2026-12-20", end="2026-12-20")
+    db.execute("DELETE FROM evidence WHERE tool='get_logins' AND account_id='staff17' "
+               "AND substr(at,1,10)='2026-12-20' AND ref LIKE 'login:L-1%'")
+    db.execute("DELETE FROM evidence WHERE tool='get_door_access' AND employee_id='E-17' "
+               "AND substr(at,1,10)='2026-12-20'")
+    add("get_logins", "login:AR-17", "LOGIN", "staff17 signed in on LT-18 on 20 Dec 2026.",
+        account_id="staff17", device_id="LT-18", at="2026-12-20T11:00:00+05:30")
+
+    # One account cannot be used from Bengaluru and Chennai five minutes apart.
+    add("get_logins", "login:AR-21A", "LOGIN", "staff21 signed in from Bengaluru on LT-21.",
+        account_id="staff21", device_id="LT-21", place="Bengaluru",
+        at="2026-12-20T11:00:00+05:30")
+    add("get_logins", "login:AR-21B", "LOGIN", "staff21 signed in from Chennai on LT-22.",
+        account_id="staff21", device_id="LT-22", place="Chennai",
+        at="2026-12-20T11:05:00+05:30")
+    for device, extra in (("LT-18", "staff17"), ("LT-22", "staff21")):
+        row = db.execute("SELECT data FROM evidence WHERE ref=?", (f"device:{device}",)).fetchone()
+        data = json.loads(row[0])
+        data["recent_accounts"] = list(dict.fromkeys([*data["recent_accounts"], extra]))
+        db.execute("UPDATE evidence SET data=? WHERE ref=?", (json.dumps(data), f"device:{device}"))
+
+    db.execute("PRAGMA user_version=13")
     db.commit()
