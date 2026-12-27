@@ -76,8 +76,12 @@ How far to trust this:
 - A borrowed login used on its owner's own laptop, with no message about it. The records are the same as if the owner did it.
 - A borrowed login used on the shared finance desk while its owner is in the office. Two honest people leave the same records.
 - Messages are found by searching for words, so a handover that uses none of them is missed.
-- A payment split into smaller ones is only noticed when one login makes them all, to one supplier, within 72 hours.
+- A payment split into smaller ones is only noticed when one login makes them all, to one supplier, within 72 hours. Split it
+  across two makers' logins and it gets through.
 - Approving from your own laptop while on leave is allowed if nothing else looks odd, because people do work from home.
+
+We also attacked our own rules with 10 scripted attacks, without AI. Seven were stopped. Two got through on the shared desk and
+one by splitting a payment across two makers. To run them again: `python -m world.eval.redteam`.
 
 ## Run it yourself
 
