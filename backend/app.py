@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import Body, Depends, FastAPI, HTTPException, Request
+from fastapi import Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -15,12 +15,13 @@ from backend import service
 from backend.facts import IST
 from backend.limits import Limits
 from backend.runs import Runs
+from backend.security_headers import SecuredFastAPI
 from contract.models import (AccessRisk, ActionResult, Case, Decision, EvalReport, FraudStep, RedTeamReport,
                              RunStarted, SandboxOptions, StepResult, SubmitResult)
 from world import open_world
 
 ROOT = Path(__file__).resolve().parent.parent
-app = FastAPI(title="TwoKeys")
+app = SecuredFastAPI(title="TwoKeys")
 cases: dict[str, Case] = {}                       # in memory, like runs: a restart gives a fresh demo
 runs = Runs()
 checked: set[str] = set()                         # payments already looked at for alerts
