@@ -45,7 +45,8 @@ class Window:
             if len(self.seen) > 5000:                    # made-up addresses must not fill the memory
                 self.seen = {k: q for k, q in self.seen.items() if q and now - q[-1] < 3600}
                 if len(self.seen) > 5000:
-                    self.seen.clear()
+                    if (what, who) not in self.seen:
+                        return False  # Preserve active counters when the key space is full.
             q = self.seen.setdefault((what, who), deque())
             while q and now - q[0] >= seconds:
                 q.popleft()
@@ -80,10 +81,14 @@ class Budget:
 class Limits:
     def __init__(self):
         self.window, self.budget = Window(), Budget(AI_CALLS_PER_DAY)
+        self.global_window = Window()
         self.slots = threading.BoundedSemaphore(AI_RUNS_AT_ONCE)
 
     def allow(self, what: str, visitor: str) -> bool:
-        return self.window.allow(what, visitor, *PER_VISITOR[what])
+        # A fixed global key cannot be rotated by spoofing visitor addresses.
+        global_caps = {"ai run": 100, "run": 300, "sandbox": 60, "step": 1000}
+        return (self.global_window.allow(what, "everyone", global_caps[what], 600)
+                and self.window.allow(what, visitor, *PER_VISITOR[what]))
 
     def allow_alert(self) -> bool:
         return self.window.allow("alert", "everyone", ALERTS_PER_HOUR, 3600)

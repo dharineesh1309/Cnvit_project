@@ -7,20 +7,22 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import Body, Depends, FastAPI, HTTPException, Request
+from fastapi import Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 from fastapi.staticfiles import StaticFiles
 
 from backend import service
 from backend.facts import IST
 from backend.limits import Limits
-from backend.runs import Runs
+from backend.runs import RunCapacityError, Runs
+from backend.security_headers import SecuredFastAPI
 from contract.models import (AccessRisk, ActionResult, Case, Decision, EvalReport, FraudStep, RedTeamReport,
                              RunStarted, SandboxOptions, StepResult, SubmitResult)
 from world import open_world
 
 ROOT = Path(__file__).resolve().parent.parent
-app = FastAPI(title="TwoKeys")
+app = SecuredFastAPI(title="TwoKeys")
 cases: dict[str, Case] = {}                       # in memory, like runs: a restart gives a fresh demo
 runs = Runs()
 checked: set[str] = set()                         # payments already looked at for alerts
@@ -31,14 +33,50 @@ MAX_SANDBOXES = 200
 RESET_AFTER = 300                                 # seconds until a finished demo case is new again
 opened: dict[str, Case] = {}                      # main cases as they were before anyone investigated them
 finished: dict[str, float] = {}                   # main case -> when it was last investigated or decided
+deciding: set[str] = set()                       # decisions currently executing
 fixes: dict[str, tuple[str, float]] = {}          # weak spot -> who approved closing it, and when
 
 
-@app.middleware("http")
-async def small_requests_only(request: Request, call_next):
-    if int(request.headers.get("content-length") or 0) > 20_000:
-        return JSONResponse({"detail": "that is too long"}, 413)
-    return await call_next(request)
+class RequestSizeLimit:
+    """Bound the actual body before FastAPI parses it, including chunked requests."""
+    def __init__(self, app: ASGIApp, max_bytes: int = 20_000):
+        self.app, self.max_bytes = app, max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        lengths = [v for k, v in scope["headers"] if k.lower() == b"content-length"]
+        if lengths:
+            if len(lengths) != 1 or not lengths[0].isdigit() or len(lengths[0]) > 20:
+                return await JSONResponse({"detail": "Invalid content length"}, 400)(scope, receive, send)
+            if int(lengths[0]) > self.max_bytes:
+                return await JSONResponse({"detail": "Request too large"}, 413)(scope, receive, send)
+        chunks, size = [], 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            size += len(chunk)
+            if size > self.max_bytes:
+                return await JSONResponse({"detail": "Request too large"}, 413)(scope, receive, send)
+            chunks.append(chunk)
+            if not message.get("more_body", False):
+                break
+        body = b"".join(chunks)
+        sent = False
+
+        async def replay():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+
+app.add_middleware(RequestSizeLimit)
 
 
 def visitor(request: Request) -> str:
@@ -116,8 +154,19 @@ def get_case(case_id: str):
 def start(case_id: str, who: str = Depends(fair("run"))):
     with lock:
         case = find(case_id)
-        run = runs.start(case_id, lambda: limits.investigate(case.payment.payment_id, case.sandbox_id, who), finish,
-                         again=lambda: case.status in ("AWAITING_APPROVAL", "CLEARED") and limits.ai_ready())
+        if case_id in deciding:
+            raise HTTPException(409, "A decision is already being processed")
+
+        def failed():
+            with lock:
+                save(case.model_copy(update={"status": "OPEN"}))
+                runs.forget([case_id])
+        try:
+            run = runs.start(case_id, lambda: limits.investigate(case.payment.payment_id, case.sandbox_id, who), finish,
+                             again=lambda: case.status in ("AWAITING_APPROVAL", "CLEARED") and limits.ai_ready(),
+                             on_failed=failed)
+        except RunCapacityError:
+            raise HTTPException(429, "Investigations are busy. Please try again shortly.")
         if case_id in finished and not run.over:      # checked again, this time with AI: the clock starts over
             finished[case_id] = time.monotonic()
         if case.status == "OPEN":
@@ -142,6 +191,8 @@ async def events(run_id: str):
 def decide(case_id: str, d: Decision):
     with lock:                                    # whoever changes the status first wins, so actions run once
         case = find(case_id)
+        if case_id in deciding:
+            raise HTTPException(409, "A decision is already being processed")
         if case.status != "AWAITING_APPROVAL":
             raise HTTPException(409, f"case is {case.status}")
         if not d.approver.strip() or len(d.approver) > 100:
@@ -151,7 +202,7 @@ def decide(case_id: str, d: Decision):
         case = case.model_copy(deep=True, update={
             "status": "ACTIONED" if d.decision == "APPROVE" else "REJECTED",
             "decided_by": " ".join(d.approver.split()), "decided_at": datetime.now(IST).isoformat(timespec="seconds")})
-        finish(case)
+        deciding.add(case_id)
     if d.decision == "APPROVE":
         for a in case.actions:
             if a.action_id in d.action_ids:
@@ -162,6 +213,9 @@ def decide(case_id: str, d: Decision):
                     a.result = open_world(case.sandbox_id).apply_action(a.kind, a.target, a.reason)
                 except Exception as e:
                     a.result = ActionResult(ok=False, kind=a.kind, target=a.target, detail=f"Failed ({type(e).__name__}). Nothing was confirmed.")
+    with lock:
+        finish(case)
+        deciding.discard(case_id)
     return case
 
 
