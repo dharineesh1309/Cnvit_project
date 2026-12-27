@@ -42,7 +42,7 @@ float key(vec3 p, float bit) {
   return min(max(w.x, w.y), 0.) + length(max(w, 0.)) - .062;
 }
 vec2 two(vec3 p) { return vec2(key(ra * (p - pa), 0.), key(rb * (p - pb), 1.)); }
-float map(vec3 p) { vec2 d = two(p); return smin(d.x, d.y, .07); }
+float map(vec3 p) { vec2 d = two(p); return smin(d.x, d.y, .025); }
 vec3 normal(vec3 p) {
   vec3 n = vec3(0.);
   for (int i = 0; i < 4; i++) { // a loop, so the driver builds the key once instead of four times
@@ -56,18 +56,20 @@ float lamp(vec2 p, vec2 c, vec2 b, float soft) { return 1. - smoothstep(-soft, s
 vec3 room(vec3 d) {
   vec3 c = mix(vec3(.004, .012, .02), vec3(.03, .075, .11), smoothstep(-.6, 1., d.y));
   vec2 q = d.xy / (abs(d.z) + .5);
-  c += vec3(.9, .97, 1.) * 2.6 * lamp(q, vec2(-.82, .55), vec2(.1, .8), .04) * (.35 + .65 * smoothstep(-.4, 1.2, q.y));
-  c += vec3(.9, .97, 1.) * .7 * lamp(q, vec2(-.5, .6), vec2(.02, .7), .02);
-  c += vec3(.75, .9, 1.) * 1.1 * lamp(q, vec2(.95, .35), vec2(.05, .7), .03);
-  c += vec3(1., .78, .46) * .8 * lamp(q, vec2(1.25, -.1), vec2(.08, .5), .1);
-  c += vec3(.3, .6, 1.) * .55 * lamp(q, vec2(.1, -1.15), vec2(.8, .06), .12);
+  c += vec3(.9, .97, 1.) * 2.6 * lamp(q, vec2(-.82, .55), vec2(.1, .8), .015) * (.35 + .65 * smoothstep(-.4, 1.2, q.y));
+  c += vec3(.9, .97, 1.) * .7 * lamp(q, vec2(-.5, .6), vec2(.02, .7), .008);
+  c += vec3(.75, .9, 1.) * 1.1 * lamp(q, vec2(.95, .35), vec2(.05, .7), .012);
+  c += vec3(1., .78, .46) * .8 * lamp(q, vec2(1.25, -.1), vec2(.08, .5), .03);
+  c += vec3(.3, .6, 1.) * .55 * lamp(q, vec2(.1, -1.15), vec2(.8, .06), .04);
   return c;
 }
+float near; // how close the last ray came to a key
 vec4 shade(vec2 frag) {
+  near = 9.;
   vec2 uv = ((frag * 2. - res) / res.y - at) / size;
   if (dot(uv, uv) > 4.2) return vec4(0.);
   vec3 ro = vec3(0., 0., 7.), rd = normalize(vec3(uv, -7.));
-  float t = 5.6, d = 1., near = 1.;
+  float t = 5.6, d = 1.;
   for (int i = 0; i < 52; i++) {
     d = map(ro + rd * t);
     near = min(near, d);
@@ -81,12 +83,12 @@ vec4 shade(vec2 frag) {
   vec3 mirror = room(reflect(rd, n));
   // through the glass
   vec3 dir = refract(rd, n, 1. / 1.46), q = p - n * .012;
-  float len = 0., both = 0.;
-  for (int i = 0; i < 12; i++) { vec2 k = two(p + rd * (.008 + .016 * float(i))); both += smoothstep(.012, -.075, max(k.x, k.y)); }
+  float len = 0., both = 0., deep = map(q);
+  for (int i = 0; i < 12; i++) { vec2 k = two(p + rd * (.008 + .016 * float(i))); both += smoothstep(.004, -.03, max(k.x, k.y)); }
   for (int i = 0; i < 26; i++) {
-    float s = max(-map(q), .005);
-    len += s; q += dir * s;
-    if (map(q) > -.001 && i > 1) break;
+    float s = max(-deep, .005);
+    len += s; q += dir * s; deep = map(q);
+    if (deep > -.001 && i > 1) break;
   }
   vec3 m = -normal(q);
   vec3 light;
@@ -97,7 +99,7 @@ vec4 shade(vec2 frag) {
   }
   float rim = pow(1. - face, 2.);
   light *= exp(-len * vec3(1.5, .55, .3));
-  light += mix(vec3(.13, .33, .46), vec3(.07, .22, .33), joined) * (.2 + .75 * smoothstep(-1.1, 1.3, p.y - p.x * .8)) + vec3(.4, .76, 1.) * rim * mix(1.3, .7, joined);
+  light += mix(vec3(.13, .33, .46), vec3(.07, .22, .33), joined) * (.1 + .55 * smoothstep(-1.1, 1.3, p.y - p.x * .8)) + vec3(.4, .76, 1.) * rim * mix(1.6, 1.15, joined);
   // where the two are one: polished gold, or ruby for a broken rule. Its light runs down into the clear glass
   float glow = 1. - exp(-both * .7);
   vec3 bounce = reflect(rd, n);
@@ -112,7 +114,7 @@ vec4 shade(vec2 frag) {
   light = mix(light, light * vec3(1., .62, .34) + t2 * (.1 + .42 * rim), spill * .85);
   light = mix(light, lit, glow);
   vec3 pale = mix(vec3(1., .86, .58), vec3(1., .5, .46), alarm);
-  vec3 c = mix(light, mirror * mix(vec3(1.), pale, glow), fres) + mirror * mix(.34, .12, max(glow, joined));
+  vec3 c = mix(light, mirror * mix(vec3(1.), pale, glow), fres) + mirror * mix(.4, .26, max(glow, joined));
   c = 1. - exp(-c * 1.45);
   float a = clamp(mix(.28, .5, joined) + fres * .5 + glow * .5 + dot(c, vec3(.3)), 0., 1.);
   a *= smoothstep(.02, .0, d);
@@ -120,7 +122,10 @@ vec4 shade(vec2 frag) {
 }
 void main() {
   vec4 c = vec4(0.);
-  for (int i = 0; i < fine; i++) c += shade(gl_FragCoord.xy + (fine == 1 ? vec2(0.) : vec2(float(i & 1), float(i >> 1)) * .5 - .25));
+  for (int i = 0; i < fine; i++) {
+    c += shade(gl_FragCoord.xy + (fine == 1 ? vec2(0.) : vec2(float(i & 1), float((i >> 1) ^ (fine == 2 ? i : 0))) * .5 - .25));
+    if (near > .03) break; // empty background: one look is enough
+  }
   color = c / float(fine);
 }`;
 
@@ -172,10 +177,14 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const now = { gap: 1.6, lean: 1.4, alarm: 0, x: 0, y: 0, tx: 0, ty: 0, size: 0 };
   const pointer = { x: 0, y: 0 };
-  let budget = 620_000, frame = 0, last = 0, slow = 0, tooSlow = false;
+  // Always the screen's own resolution, so the glass is never stretched. Speed only changes how many looks each pixel gets.
+  let looks = 1, most = 4, frame = 0, last = 0, slow = 0, quick = 0, later = 0;
+  // no graphics chip: the browser says so. One smaller, still picture is all it can afford
+  const software = !document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+  let tooSlow = software;
 
   const goal = () => {
-    const w = innerWidth, h = innerHeight, tall = w <= 900; // the same width where the stylesheet puts the keys above the text
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, tall = innerWidth <= 900; // the same width where the stylesheet puts the keys above the text
     const gone = Math.min(1, scrollY / (h * 0.8));
     // place the keys in pixels, beside the heading (above it on a phone), so they never sit under text
     const room = Math.min(w, 1400), high = target.small ? (tall ? 124 : 300) : tall ? Math.min(300, h * 0.36) : Math.min(h * 0.76, w * 0.5);
@@ -190,8 +199,8 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
     };
   };
   const draw = (best: boolean) => {
-    const w = innerWidth, h = innerHeight;
-    const dpr = best ? Math.min(2, Math.sqrt((tooSlow ? 1_000_000 : 2_600_000) / (w * h))) : Math.min(devicePixelRatio || 1, Math.sqrt(budget / (w * h)));
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; // without the scrollbar, so one drawn dot is one screen dot (it has no size while printing)
+    const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt((software ? 1_000_000 : 9_000_000) / (w * h)));
     const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     gl.viewport(0, 0, cw, ch);
@@ -201,7 +210,7 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
     gl.uniform1f(size, now.size);
     gl.uniform1f(alarm, now.alarm);
     gl.uniform1f(joined, Math.max(0, 1 - g * 2.5));
-    gl.uniform1i(fine, (best || target.small) && !tooSlow ? 4 : 1);
+    gl.uniform1i(fine, software ? 1 : best ? 4 : looks);
     // both keys hang from the middle of their rings, so with no gap the rings are one ring however far the shafts lean apart
     const hang = turn(0.12 + now.tx, 0.26 + now.ty, -0.4), a = turn(0.12 + now.tx, 0.26 + now.ty - 0.1 * l, -0.4 - 0.36 * l), b = turn(0.12 + now.tx, 0.26 + now.ty + 0.1 * l, -0.4 + 0.72 * l);
     const from = (m: Mat, i: number) => 0.76 * (hang[3 + i] - m[3 + i]);
@@ -229,10 +238,12 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
       draw(true); // one careful picture to rest on
       return;
     }
-    const began = performance.now();
     draw(false);
-    if (step > 30) slow++; else slow = Math.max(0, slow - 1);
-    if (slow > 6) { budget = Math.max(150_000, budget * 0.6); slow = 0; if (budget <= 150_000) tooSlow = performance.now() - began > 40 || step > 60; }
+    if (step > 30) { slow++; quick = 0; } else { slow = Math.max(0, slow - 1); quick++; }
+    if (slow > 6) { // fewer looks; if one is still too many, hold still rather than go soft
+      if (looks > 1) most = looks /= 2; else tooSlow = true;
+      slow = 0;
+    } else if (quick > 8 && looks < most) { looks *= 2; quick = 0; }
     frame = requestAnimationFrame(tick);
   };
   const go = () => { if (!frame && !document.hidden) { last = performance.now(); frame = requestAnimationFrame(tick); } };
@@ -241,7 +252,8 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
   const onScroll = () => {
     const past = scrollY / innerHeight;
     canvas.style.opacity = String(Math.max(0.35, 1 - past * 0.75)); // text panels pass over the keys, so they step back
-    if (target.scroll && past < 1.1) wake();
+    window.clearTimeout(later);
+    if (target.scroll && past < 1.1) { if (tooSlow) later = window.setTimeout(wake, 150); else wake(); } // a slow device waits for the scroll to stop
   };
   const onPointer = (e: PointerEvent) => {
     if (e.pointerType === "touch") return;
@@ -265,6 +277,7 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
   wake();
   return () => {
     cancelAnimationFrame(frame);
+    window.clearTimeout(later);
     frame = 0;
     wake = () => {};
     removeEventListener("scroll", onScroll);

@@ -33,3 +33,5 @@ blue is a login or a computer, so "two logins, one person" can be seen without r
 **Weak spots (Dharineesh, `hotfix/weak-spots`, 27 Dec):** `WeakSpots.tsx` shows Sanjay's `/api/access-risks` under the flagged payments, in three groups, with the records behind each name. A person can approve the suggested fix: the scan runs again with it in place, stores nothing, and the spot opens again after five minutes. Checked in a browser from 320 to 1920 px with an accessibility scan.
 
 **About (Dharineesh, `hotfix/about`, 27 Dec):** `About.tsx` explains how it works: case P-01 drawn as a diagram, the four steps, the rules, the AI's limits and what we can still miss. If a rule or P-01 changes, change this page too. On a phone the "Try to beat it" tab reads "Try it", so four tabs fit at 320 px.
+
+**Sharp keys (Dharineesh, `hotfix/sharp-keys`, 27 Dec):** the keys are always drawn at the screen's own resolution. A slow device gets fewer samples per pixel, then a still picture, never a soft one. Checked at 1x, 1.5x, 2x and 3x screens, with reduced motion, after printing and without a graphics chip.
