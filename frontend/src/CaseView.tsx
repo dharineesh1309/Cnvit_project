@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Case, EvidenceRecord, StepEvent } from "../../contract/types";
 import { api } from "./api";
+import { pose } from "./Glass";
 import { Keys } from "./Keys";
 import { CaseReport } from "./CaseReport";
 import { EvidenceMap } from "./Map";
@@ -33,6 +34,15 @@ export function CaseView({ id }: { id: string }) {
     // watching a decided case again replays the state before the decision, which must not come back
     if (ended) setLoaded((now) => (now && (now.status === "ACTIONED" || now.status === "REJECTED") ? now : ended));
   }, [ended]);
+
+  // the keys behind the page say what is known so far: two people, one person, or nobody can tell
+  const same = loaded?.rules.find((r) => r.rule_id === "R1_SAME_PERSON")?.status;
+  const steps = run.events.length;
+  useEffect(() => pose(run.running ? { gap: Math.max(0.4, 1 - steps * 0.014), small: true }
+    : !loaded?.verdict ? { gap: 1, small: true }
+    : same === "FIRED" ? { gap: 0, alarm: 1, small: true }
+    : same === "UNKNOWN" ? { gap: 0.2, lean: 0.25, small: true }
+    : { gap: 1, small: true }), [run.running, steps, loaded?.verdict, same]);
 
   const evidence = useMemo(() => {
     if (!run.running && loaded?.verdict) return loaded.evidence;
@@ -71,7 +81,7 @@ export function CaseView({ id }: { id: string }) {
     <>
       <section className="case-head">
         <p className="fine"><a href={loaded.sandbox_id ? "#/beat" : "#/"}>{loaded.sandbox_id ? "Back to Try to beat it" : "All cases"}</a></p>
-        <h1>{money(p.amount)} to {p.vendor_name}</h1>
+        <h1><span className="sum">{money(p.amount)}</span> to {p.vendor_name}</h1>
         <p>
           <span className="measured login">{maker}</span> created it at {clock(p.created_at)} and{" "}
           <span className="measured login">{approver}</span> approved it{p.approved_at ? ` at ${clock(p.approved_at)} on ${date(p.approved_at)}` : ""}.
@@ -93,19 +103,19 @@ export function CaseView({ id }: { id: string }) {
       {done && <Reveal c={done} />}
 
       <div className={`split${run.running ? " running" : ""}`}>
-        <section aria-labelledby="trail-h">
+        <section className="pane glass" aria-labelledby="trail-h">
           <h2 id="trail-h">What the agent did</h2>
           {run.events.length ? <Trail events={run.events} running={run.running} {...picking} />
             : done ? <p className="empty">This case was already investigated. Press “Watch it again” to see each step.</p>
             : <p className="empty">Each check appears here as the agent makes it.</p>}
         </section>
         <div className="side">
-          <section aria-labelledby="keys-h">
+          <section className="pane glass" aria-labelledby="keys-h">
             <h2 id="keys-h">Two logins, how many people?</h2>
             <Keys payment={p} evidence={evidence.length ? evidence : loaded.evidence} waiting={run.running} {...picking} />
           </section>
           {done && done.status !== "CLEARED" && <Approval c={done} onDone={setLoaded} />}
-          <section aria-labelledby="map-h">
+          <section className="pane glass" aria-labelledby="map-h">
             <h2 id="map-h">How it connects</h2>
             <EvidenceMap graph={graph} amounts={amounts} {...picking} />
             {graph.edges.some((e) => e.flagged) && <p className="fine">Thick red lines come from records that show a broken rule.</p>}
@@ -121,7 +131,7 @@ function Answer({ c, ...picking }: { c: Case } & Picking) {
   const known = new Set(c.evidence.map((r) => r.ref));
   const text = c.explanation.replace(/^(This payment breaks company rules|The records can't settle this, so a person needs to look|Nothing here breaks a rule)\.\s*/, "");
   return (
-    <section className={`answer ${tone(c.verdict)}`} aria-labelledby="answer-h">
+    <section className={`answer glass ${tone(c.verdict)}`} aria-labelledby="answer-h">
       <h2 id="answer-h" className="verdict">{VERDICT[c.verdict!]}</h2>
       <p className="lead"><Cited text={text} known={known} {...picking} /></p>
       <ul className="rules">
@@ -146,7 +156,7 @@ function Reveal({ c }: { c: Case }) {
   const one = t.maker === t.approver, cleared = c.verdict === "CLEARED";
   const spotted = c.rules.some((r) => r.rule_id === "R1_SAME_PERSON" && r.status !== "NOT_FIRED");
   return (
-    <section className="panel" aria-labelledby="real-h">
+    <section className="panel glass" aria-labelledby="real-h">
       <h2 id="real-h">{one ? (cleared ? "You beat us" : "You were stopped") : "What really happened"}</h2>
       <p>{one ? `${t.maker} really made both moves, using two logins.` : `${t.maker} created it and ${t.approver} approved it. They really were two people.`}{" "}
         {one ? (cleared ? "This check found nothing that gave it away."
@@ -239,7 +249,7 @@ function Approval({ c, onDone }: { c: Case; onDone: (c: Case) => void }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="act-h">
+    <section className="panel glass" aria-labelledby="act-h">
       <h2 id="act-h">{open ? "Your decision" : c.status === "REJECTED" ? "Closed without action" : "What was done"}</h2>
       {open && <p className="fine">Nothing happens until you approve it.</p>}
       {c.decided_by && <p className="fine">Decided by {c.decided_by} at {clock(c.decided_at)}, {date(c.decided_at)}.</p>}
@@ -288,7 +298,7 @@ const value = (k: string, v: unknown) => (k === "amount" || k === "limit" ? mone
 function Records({ evidence, pick, selected }: { evidence: EvidenceRecord[] } & Picking) {
   if (!evidence.length) return null;
   return (
-    <section aria-labelledby="rec-h">
+    <section className="pane glass" aria-labelledby="rec-h">
       <h2 id="rec-h">Records found</h2>
       <ul className="records">
         {evidence.map((r) => (

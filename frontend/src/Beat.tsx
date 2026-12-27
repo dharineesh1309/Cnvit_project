@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FraudStep, SandboxOptions } from "../../contract/types";
 import { api } from "./api";
+import { pose } from "./Glass";
 import { message, money, Problem, truth, type Truth } from "./ui";
 
 type Move = Omit<FraudStep, "payment_id">;
@@ -46,6 +47,7 @@ export function Beat() {
       return null;
     }
   }, []);
+  useEffect(() => pose({ gap: 0.05, lean: 0.62, small: true }), []);
   useEffect(() => {
     if (!asked.current) { asked.current = true; open(); }
   }, [open]);
@@ -154,7 +156,7 @@ export function Beat() {
             <h2 id="ready-h">Pick an attack</h2>
             <ul className="ready">
               {READY.filter((r) => r.moves.every(has)).map((r, i) => (
-                <li key={r.name}>
+                <li key={r.name} className="glass">
                   <div><h3>{r.name}</h3><p className="fine">{r.story}</p></div>
                   <button type="button" className={`btn${i ? "" : " btn--primary"}`} disabled={!!busy} onClick={() => play(r.name, r.moves)}
                     aria-label={`Try it: ${r.name}`}>{busy === r.name ? "Setting up" : "Try it"}</button>
@@ -163,9 +165,9 @@ export function Beat() {
             </ul>
           </section>
           <div className="split">
-            <section aria-labelledby="own-h">
+            <section className="lane" aria-labelledby="own-h">
               <h2 id="own-h">Or plan your own</h2>
-              <form className="panel" onSubmit={(e) => { e.preventDefault(); add(); }}>
+              <form className="panel glass" onSubmit={(e) => { e.preventDefault(); add(); }}>
                 {select("person_id", "You are", box.people)}
                 {select("as_account", "Using the login", box.accounts.map((a) => ({ id: a.id, label: owned(a) })))}
                 {select("device_id", "On the computer", box.devices.map((d) => ({ id: d.id, label: owned(d) })))}
@@ -189,7 +191,7 @@ export function Beat() {
                 <button type="submit" className="btn" disabled={!!busy}>{busy === "move" ? "Working" : "Do this"}</button>
               </form>
             </section>
-            <section aria-labelledby="log-h">
+            <section className="panel glass" aria-labelledby="log-h">
               <h2 id="log-h">What you did</h2>
               {!log.length ? <p className="empty">Your moves appear here. Create a payment and approve it, then send in the agent.</p> : (
                 <ol className="trail" aria-live="polite">{log.map((l, i) => <li key={i} className={l.ok ? undefined : "bad-text"}>{l.text}</li>)}</ol>
