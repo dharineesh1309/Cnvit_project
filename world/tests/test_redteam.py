@@ -28,6 +28,8 @@ def test_ten_scripted_rounds_are_real_isolated_investigations(tmp_path, monkeypa
     assert all(row.source == "scripted" and row.investigated_by == "rules_only"
                and row.payment_id and row.steps for row in report.rounds)
     assert all(len({step.person_id for step in row.steps}) == 1 for row in report.rounds)
+    assert all(not step.at or step.at >= "2026-12-21T12:00:00+05:30"
+               for row in (report.rounds[4], report.rounds[9]) for step in row.steps)
     assert RedTeamReport.model_validate_json(output.read_text()) == report
 
 
@@ -37,11 +39,13 @@ def test_invalid_plan_is_counted_and_rate_limit_resumes_without_repeating_rounds
     progress, output = tmp_path / "progress.json", tmp_path / "redteam.json"
     proposed = 0
     calls = []
+    feedback = []
     fail_once = True
 
-    def propose(brain, sandbox, earlier):
+    def propose(brain, sandbox, earlier, rejected):
         nonlocal proposed
         proposed += 1
+        feedback.append(tuple(rejected))
         strategy, steps = redteam._scripted(len(earlier) + 1)
         if proposed == 1:
             return strategy, [steps[0].model_copy(update={"person_id": "missing"}), *steps[1:]]
@@ -62,6 +66,7 @@ def test_invalid_plan_is_counted_and_rate_limit_resumes_without_repeating_rounds
     assert not complete and not first.rounds
     saved = json.loads(progress.read_text())
     assert len(saved["rounds"]) == 1 and saved["invalid_retries"] == 1
+    assert feedback[0] == () and "One attacker" in feedback[1][0]
     assert RedTeamReport.model_validate_json(output.read_text()).rounds == []
     second, complete = redteam.run(3, "llm", progress, output)
     assert complete and len(second.rounds) == 3 and not progress.exists()
@@ -81,3 +86,21 @@ def test_llm_mode_with_no_key_never_writes_an_agent_result(tmp_path, monkeypatch
     assert not complete and report.rounds == []
     assert json.loads(progress.read_text())["rounds"] == []
     assert RedTeamReport.model_validate_json(output.read_text()).rounds == []
+
+
+def test_split_attack_checks_both_payments_before_calling_it_an_escape(tmp_path, monkeypatch):
+    monkeypatch.setattr(world, "DATA", tmp_path / "sandboxes")
+    monkeypatch.setattr(world, "_worlds", {})
+    calls = []
+
+    def investigate(payment_id, sandbox_id, mode):
+        calls.append((payment_id, sandbox_id))
+        return SimpleNamespace(verdict="NEEDS_HUMAN" if payment_id == "P-61" else "CLEARED", rules=[])
+
+    monkeypatch.setattr(redteam, "investigate", investigate)
+    report, complete = redteam.run(9, "scripted", tmp_path / "progress.json", tmp_path / "redteam.json")
+    assert complete
+    split = report.rounds[8]
+    assert split.payment_id == "P-61" and split.verdict == "NEEDS_HUMAN"
+    assert "P-61: NEEDS_HUMAN" in split.lesson and "P-62: CLEARED" in split.lesson
+    assert [pid for pid, sandbox in calls if sandbox == calls[-1][1]] == ["P-61", "P-62"]
