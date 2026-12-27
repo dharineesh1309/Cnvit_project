@@ -1,6 +1,6 @@
-/* Hallmark · shape: app screen · genre: atmospheric · theme: custom · redesign: full · idea: "Lay one glass login over the other and the amber shows where they are one person" · vibe: "deep petrol, lit glass, one amber person"
+/* Hallmark · shape: app screen · genre: atmospheric · theme: custom · redesign: full · idea: "Lay one glass login over the other and the amber shows where they are one person" · vibe: "ink, cut crystal, one gold light"
  * nav: floating glass bar, three tabs · hero: keys right, question left, payments rising from the fold · signature: two real-time glass keys that fuse as the verdict lands · states: loading, empty, error, running, full
- * paper: oklch(25.5% 0.05 213) · faces: Clash Display, Switzer, Atkinson Hyperlegible Mono · axes: dark/geometric-sans/chromatic-amber · posture: committed, two lamps in the ground because glass needs light to bend · contrast: pass · v2.0.0 */
+ * paper: oklch(15.5% 0.022 232) · faces: Clash Display, Switzer, Atkinson Hyperlegible Mono · axes: dark/geometric-sans/chromatic-amber · posture: committed, light in the ground because glass needs something to bend · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P5 H4 E4 S5 R3 V5 · weakest: R, glass everywhere turns to fog; one pane per job, nothing glass inside glass, and the keys stop moving when you stop */
 /* Hallmark · waive 29 · two fixed radial blooms, never animated, no text sits on their centres · the panes and keys are glass and glass needs light behind it */
 @import url("./tokens.css");
@@ -15,22 +15,22 @@
 .ok-text { color: var(--color-ok); }
 .bad-text { color: var(--color-bad); }
 
-/* the ground: petrol with a warm lamp low on the left and a blue one high on the right */
-html { background-color: var(--color-paper); background-attachment: fixed; background-image: radial-gradient(60vmax 46vmax at 0% 106%, var(--bloom-warm), transparent 70%), radial-gradient(64vmax 52vmax at 100% -10%, var(--bloom-cool), transparent 70%); }
+/* the ground: ink, one cool light behind the keys, a second far below it, and a fine grain so neither one bands */
+html { background-color: var(--color-paper); background-attachment: fixed; background-image: var(--grain), radial-gradient(48vmax 40vmax at 80% 30%, var(--bloom-cool), transparent 72%), radial-gradient(70vmax 40vmax at 10% 115%, var(--bloom-low), transparent 72%); }
 .keys3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: 0; transition: opacity var(--dur-long) var(--ease-out); } /* shown by the script once the glass is ready */
 
 /* one pane of glass */
-.glass { position: relative; background: var(--glass-tint); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); border-radius: var(--radius-card); box-shadow: var(--glass-edge), var(--glass-drop); }
-.glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+.glass { position: relative; background: var(--glass-tint); -webkit-backdrop-filter: blur(28px) saturate(1.35); backdrop-filter: blur(28px) saturate(1.35); border-radius: var(--radius-card); box-shadow: var(--glass-edge), var(--glass-drop); }
+.glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
   background: radial-gradient(340px circle at var(--lx, 18%) var(--ly, -10%), var(--glint), var(--glint-off) 70%), var(--color-rule);
   -webkit-mask: linear-gradient(var(--color-ink) 0 0) content-box exclude, linear-gradient(var(--color-ink) 0 0); mask: linear-gradient(var(--color-ink) 0 0) content-box exclude, linear-gradient(var(--color-ink) 0 0); }
 
 main { padding-block: var(--space-lg) var(--space-3xl); }
 main:focus, main:focus-visible { outline: none; } /* focused by script when the screen changes, never by hand */
 main > section, main > dl, .split { margin-bottom: var(--gap-columns); }
-h1 { font-size: var(--text-screen); line-height: 1; max-width: 14ch; }
+h1 { font-size: var(--text-screen); line-height: 1; max-width: 9.2em; } /* em, not ch: Chrome keeps the ch of the fallback font, so lines broke differently on a slow load */
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
-.pane, .panel { padding: var(--space-lg); min-width: 0; }
+.pane, .panel { padding: 1.75rem; min-width: 0; }
 .pane > h2, .panel > h2 { margin-bottom: var(--space-md); }
 
 .bar { position: sticky; top: var(--space-sm); z-index: var(--z-sticky-nav); margin-top: var(--space-sm); }
@@ -47,16 +47,16 @@ h1 { font-size: var(--text-screen); line-height: 1; max-width: 14ch; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 var(--space-lg); border: 0; border-radius: var(--radius-pill); background: var(--glass-inner-2); box-shadow: inset 0 1px 0 var(--color-rule-2), inset 0 0 0 1px var(--color-rule); color: var(--color-ink); font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
 .btn:hover { background: var(--color-rule-2); }
 .btn:active { transform: scale(0.98); }
-.btn--primary { background: linear-gradient(180deg, var(--amber-top), var(--amber-low)); box-shadow: inset 0 1px 0 var(--glint), 0 10px 26px -12px var(--amber-low); color: var(--color-accent-ink); }
-.btn--primary:hover { background: var(--amber-top); }
+.btn--primary { background: linear-gradient(180deg, var(--pearl), var(--pearl-low)); box-shadow: none; color: var(--pearl-ink); } /* pearl, so amber is left to mean a person */
+.btn--primary:hover { background: var(--pearl); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-.chip { display: inline-block; padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1px currentColor; font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
+.chip { display: inline-block; padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 45%, transparent); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
 .chip.bad { color: var(--color-bad); background: var(--color-bad-soft); }
 .chip.ok { color: var(--color-ok); background: var(--color-ok-soft); }
 .chip.warn { color: var(--color-ink); background: var(--glass-inner-2); }
 .chip.cool { color: var(--color-cool); background: var(--color-cool-soft); }
-.tag { display: inline-block; padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-cool-soft); box-shadow: inset 0 1px 0 var(--color-rule-2); }
+.tag { display: inline-block; }
 
 .ref { padding: 0 var(--space-xs); border: 0; border-radius: var(--radius-pill); background: var(--color-cool-soft); color: var(--color-cool); font-family: var(--font-outlier); font-size: var(--text-xs); line-height: 1.7; cursor: pointer; position: relative; overflow-wrap: anywhere; }
 .cite { white-space: nowrap; }
@@ -67,10 +67,10 @@ h1 { font-size: var(--text-screen); line-height: 1; max-width: 14ch; }
 
 /* screens open on type, with the keys beside it */
 .intro { display: grid; gap: var(--space-md); padding-block: var(--space-2xl) var(--space-xl); justify-items: start; }
-.intro .lead { color: var(--color-ink-2); max-width: 36ch; }
+.intro .lead { color: var(--color-ink-2); max-width: 21.5em; }
 .hero { min-height: calc(100svh - 176px); align-content: center; padding-block: var(--space-lg); gap: var(--space-lg); }
-.hero h1 { font-size: var(--text-display); line-height: 0.96; max-width: 9ch; }
-.hero .setup { display: block; font-size: var(--text-setup); line-height: 1.2; letter-spacing: -0.01em; margin-bottom: var(--space-md); max-width: 34ch; }
+.hero h1 { font-size: var(--text-display); line-height: 0.96; max-width: 6.2em; }
+.hero .setup { display: block; color: var(--color-ink-2); font-size: var(--text-setup); line-height: 1.2; letter-spacing: -0.01em; margin-bottom: var(--space-md); max-width: 18em; }
 .case-head { display: grid; gap: var(--space-md); padding-block: var(--space-xl); justify-items: start; min-height: 21rem; align-content: center; }
 .case-head > * { max-width: min(100%, 48rem); }
 .case-head h1 { font-size: var(--text-2xl); line-height: 1.15; }
@@ -82,16 +82,16 @@ h1 { font-size: var(--text-screen); line-height: 1; max-width: 14ch; }
 @keyframes wait { to { opacity: 0.45; } }
 
 .table, .keys { width: 100%; border-collapse: collapse; text-align: left; }
-.table th, .table td { padding: var(--space-md) var(--space-md) var(--space-md) 0; border-bottom: var(--rule-hair) solid var(--color-rule); vertical-align: middle; font-weight: 400; }
+.table th, .table td { padding: 1.15rem var(--space-md) 1.15rem 0; border-bottom: var(--rule-hair) solid var(--color-rule); vertical-align: middle; font-weight: 400; }
 .table tbody tr:last-child > * { border-bottom: 0; }
 .table thead th { font-size: var(--text-sm); font-weight: 500; color: var(--color-ink-2); white-space: nowrap; padding-top: 0; }
 .table tbody th { font-weight: 500; min-width: 13rem; }
 .table tbody th > * { display: block; width: fit-content; }
-.table tbody th > a { font-size: var(--text-title); text-decoration-color: var(--color-edge); }
+.table tbody th > a { font-size: var(--text-title); text-decoration-color: var(--color-rule-2); text-underline-offset: 0.3em; }
 .table tbody tr { position: relative; }
 .table tbody tr:hover > * { background: var(--glass-inner); }
 .table a:hover { color: var(--color-accent); }
-.amount { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amount { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* the two logins: two panes that join where the records say they are the same */
 .keys { border-collapse: separate; border-spacing: var(--space-md) 0; margin-inline: calc(var(--space-md) * -1); width: calc(100% + var(--space-md) * 2); table-layout: fixed; }
@@ -110,7 +110,7 @@ h1 { font-size: var(--text-screen); line-height: 1; max-width: 14ch; }
 
 .answer { padding: var(--space-xl); display: grid; gap: var(--space-lg); }
 .answer .lead { color: var(--color-ink); max-width: 68ch; line-height: 1.65; }
-.verdict { font-size: var(--text-3xl); line-height: 1.02; max-width: 20ch; }
+.verdict { font-size: var(--text-3xl); line-height: 1.02; max-width: 13em; }
 .answer.bad .verdict { color: var(--color-bad); }
 .answer.ok .verdict { color: var(--color-ok); }
 .rules { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-xl); }
@@ -184,7 +184,7 @@ input[type="checkbox"] { width: 20px; height: 20px; margin: var(--space-3xs) 0 0
 .ready { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap-columns); }
 .ready li { grid-column: span 2; display: grid; align-content: space-between; justify-items: start; gap: var(--space-lg); padding: var(--space-lg); min-height: 14rem; }
 .ready li:nth-child(-n + 2) { grid-column: span 3; }
-.ready h3 { font-size: var(--text-section); line-height: 1.08; max-width: 20ch; margin-bottom: var(--space-sm); }
+.ready h3 { font-size: var(--text-section); line-height: 1.08; max-width: 13em; margin-bottom: var(--space-sm); }
 .ready .fine { font-size: var(--text-md); color: var(--color-ink-2); }
 .lane > h2 { margin-bottom: var(--space-md); }
 .lane { display: contents; }
@@ -195,7 +195,7 @@ input[type="checkbox"] { width: 20px; height: 20px; margin: var(--space-3xs) 0 0
 .scores > div { padding: var(--space-xl); display: grid; align-content: space-between; gap: var(--space-lg); }
 .scores dt { font-size: var(--text-lead); }
 .scores dd { margin: 0; }
-.reading { font-family: var(--font-display); font-weight: 500; font-size: var(--text-score); line-height: 0.95; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.reading { font-family: var(--font-display); font-weight: 400; font-size: var(--text-score); line-height: 0.95; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .scores > div + div .reading { font-size: var(--text-3xl); }
 main > .scores + .fine { margin: var(--space-md) var(--space-lg) var(--gap-columns); color: var(--color-ink-2); }
 

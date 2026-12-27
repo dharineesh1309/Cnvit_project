@@ -12,7 +12,7 @@ export function Cases() {
     api.cases().then(setCases, (e) => setError(message(e)));
   }, []);
   useEffect(load, [load]);
-  useEffect(() => pose({ gap: 0.03, lean: 0.6, scroll: true }), []);
+  useEffect(() => pose({ gap: 0, lean: 0.75, scroll: true }), []);
   const first = cases?.find((c) => c.case_id === "C-P-01") ?? cases?.[0];
 
   return (

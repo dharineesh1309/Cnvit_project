@@ -47,7 +47,7 @@ export function Beat() {
       return null;
     }
   }, []);
-  useEffect(() => pose({ gap: 0.05, lean: 0.62, small: true }), []);
+  useEffect(() => pose({ gap: 0, lean: 0.75, small: true }), []);
   useEffect(() => {
     if (!asked.current) { asked.current = true; open(); }
   }, [open]);

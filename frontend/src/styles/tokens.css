@@ -3,35 +3,36 @@
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
   --text-xs: 0.78rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5rem; --text-2xl: 2rem; --text-3xl: clamp(2rem, 1.3rem + 2vw, 3rem);
   --text-display: clamp(3.2rem, 1.2rem + 6.2vw, 6.6rem); --text-setup: clamp(1.4rem, 1rem + 1.2vw, 2.1rem); --text-screen: clamp(2.7rem, 1.4rem + 4vw, 5.2rem);
-  --text-score: clamp(3.6rem, 1.5rem + 7vw, 8rem); --text-section: 1.6rem; --text-title: 1.15rem; --text-lead: clamp(1.05rem, 0.98rem + 0.3vw, 1.25rem);
+  --text-score: clamp(3.6rem, 1.5rem + 7vw, 8rem); --text-section: 1.45rem; --text-title: 1.15rem; --text-lead: clamp(1.05rem, 0.98rem + 0.3vw, 1.25rem);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 560ms;
   --container: 1400px; --gutter: 56px; --gap-columns: 24px;
   --z-base: 1; --z-sticky-nav: 300;
 
-  /* deep petrol, lit by one amber lamp and one blue floor light */
-  --color-paper: oklch(25.5% 0.05 213); --color-paper-2: oklch(31% 0.052 213); --color-paper-3: oklch(19% 0.04 215);
-  --bloom-warm: oklch(66% 0.13 62 / 0.55); --bloom-cool: oklch(58% 0.14 236 / 0.75);
-  --color-ink: oklch(97% 0.008 200); --color-ink-2: oklch(88% 0.014 205); --color-muted: oklch(84% 0.022 208);
-  --color-rule: oklch(94% 0.02 205 / 0.13); --color-rule-2: oklch(94% 0.02 205 / 0.26); --color-edge: oklch(70% 0.03 208);
-  --color-accent: oklch(83% 0.15 76); --color-accent-ink: oklch(20% 0.045 70); --color-focus: oklch(86% 0.14 80);
-  --color-cool: oklch(82% 0.1 238); --color-cool-soft: oklch(62% 0.13 240 / 0.24);
-  --color-ok: oklch(84% 0.14 158); --color-ok-soft: oklch(60% 0.12 158 / 0.2);
-  --color-bad: oklch(77% 0.145 24); --color-bad-soft: oklch(58% 0.19 24 / 0.26);
+  /* ink, with one cool light behind the glass */
+  --color-paper: oklch(15.5% 0.022 232); --color-paper-2: oklch(22% 0.026 232); --color-paper-3: oklch(11.5% 0.018 234);
+  --bloom-low: oklch(38% 0.055 236 / 0.4); --bloom-cool: oklch(46% 0.085 238 / 0.62);
+  --color-ink: oklch(97% 0.006 230); --color-ink-2: oklch(85% 0.012 232); --color-muted: oklch(74% 0.016 234);
+  --color-rule: oklch(94% 0.015 232 / 0.09); --color-rule-2: oklch(94% 0.015 232 / 0.2); --color-edge: oklch(62% 0.022 234);
+  --color-accent: oklch(84% 0.115 80); --color-accent-ink: oklch(20% 0.045 70); --color-focus: oklch(86% 0.14 80);
+  --color-cool: oklch(81% 0.085 240); --color-cool-soft: oklch(70% 0.1 240 / 0.14);
+  --color-ok: oklch(84% 0.11 160); --color-ok-soft: oklch(70% 0.1 160 / 0.13);
+  --color-bad: oklch(75% 0.14 18); --color-bad-soft: oklch(55% 0.17 18 / 0.2);
 
   /* the glass: tint, lit top edge, thickness, the shadow it drops */
-  --glass-tint: linear-gradient(156deg, oklch(80% 0.045 232 / 0.2), oklch(58% 0.045 232 / 0.1) 38%, oklch(48% 0.045 232 / 0.12) 70%, oklch(74% 0.045 232 / 0.17)), linear-gradient(var(--glass-base), var(--glass-base));
-  --glass-base: oklch(23% 0.043 232 / 0.5); --glass-solid: oklch(31% 0.052 213);
-  --glass-inner: oklch(96% 0.02 205 / 0.06); --glass-inner-2: oklch(96% 0.02 205 / 0.12); --well: oklch(13% 0.03 214 / 0.55);
-  --glass-edge: inset 0 1px 0 oklch(98% 0.01 200 / 0.34), inset 0 -1px 0 oklch(98% 0.01 200 / 0.07), inset 0 0 28px oklch(90% 0.04 205 / 0.06);
-  --glass-drop: 0 28px 60px -24px oklch(9% 0.03 214 / 0.75), 0 4px 14px -6px oklch(9% 0.03 214 / 0.5);
-  --glint: oklch(98% 0.02 195 / 0.85); --glint-off: oklch(98% 0.02 195 / 0);
-  --amber-top: oklch(89% 0.13 84); --amber-low: oklch(78% 0.155 70);
+  --glass-tint: linear-gradient(156deg, oklch(88% 0.02 232 / 0.105), oklch(80% 0.02 232 / 0.04) 32%, oklch(80% 0.02 232 / 0.03) 72%, oklch(88% 0.02 232 / 0.07)), linear-gradient(var(--glass-base), var(--glass-base));
+  --glass-base: oklch(17% 0.024 232 / 0.55); --glass-solid: oklch(21% 0.026 232);
+  --glass-inner: oklch(96% 0.015 232 / 0.04); --glass-inner-2: oklch(96% 0.015 232 / 0.09); --well: oklch(9% 0.018 234 / 0.5);
+  --glass-edge: inset 0 1px 0 oklch(98% 0.01 230 / 0.16), inset 0 24px 48px -36px oklch(96% 0.02 230 / 0.3);
+  --glass-drop: 0 40px 80px -32px oklch(5% 0.02 234 / 0.9), 0 2px 8px -2px oklch(5% 0.02 234 / 0.5);
+  --glint: oklch(98% 0.015 230 / 0.75); --glint-off: oklch(98% 0.015 230 / 0);
+  --pearl: oklch(97% 0.006 230); --pearl-low: oklch(86% 0.014 232); --pearl-ink: oklch(17% 0.024 232);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .9 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
 
   --font-display: "Clash Display", "Avenir Next", ui-sans-serif, sans-serif; --font-body: "Switzer", ui-sans-serif, sans-serif;
   --font-outlier: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
-  --radius-card: 28px; --radius-inner: 16px; --radius-pill: 999px; --rule-hair: 1px;
-  --tracking-display: -0.008em; --display-weight: 500;
+  --radius-card: 24px; --radius-inner: 14px; --radius-pill: 999px; --rule-hair: 1px;
+  --tracking-display: -0.018em; --display-weight: 400;
   --print-paper: oklch(99.5% 0.002 200); --print-ink: oklch(15% 0.01 210); --print-rule: oklch(55% 0.01 210);
 }
 @media (max-width: 60rem) { :root { --gutter: 24px; } }

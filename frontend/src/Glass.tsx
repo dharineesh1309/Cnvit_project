@@ -23,36 +23,44 @@ in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`;
 
 const FRAG = `#version 300 es
 precision highp float;
-uniform vec2 res, at; uniform float size, alarm; uniform int fine;
+uniform vec2 res, at; uniform float size, alarm, joined; uniform int fine;
 uniform mat3 ra, rb; uniform vec3 pa, pb;
 out vec4 color;
 
 float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
 float box(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+// a slim key with polished, rounded edges
 float key(vec3 p, float bit) {
-  p.y += .06;
-  float d = abs(length(p.xy - vec2(0., .8)) - .33) - .1;
-  d = smin(d, box(p.xy - vec2(0., -.28), vec2(.075, .72)), .1);
-  d = smin(d, box(p.xy - vec2(.17, -.58), vec2(.12 + .05 * bit, .04)), .05);
-  d = smin(d, box(p.xy - vec2(.17, -.84), vec2(.17 - .06 * bit, .04)), .05);
-  vec2 w = vec2(d + .055, abs(p.z) - .05);
-  return min(max(w.x, w.y), 0.) + length(max(w, 0.)) - .085;
+  p.y += .04;
+  float d = abs(length(p.xy - vec2(0., .8)) - .335) - .068;
+  d = smin(d, box(p.xy - vec2(0., -.26), vec2(.066, .76)), .07);
+  d = smin(d, box(p.xy - vec2(0., .37), vec2(.12, .022)), .03);
+  d = smin(d, box(p.xy - vec2(.15, -.6), vec2(.12 + .05 * bit, .036)), .035);
+  d = smin(d, box(p.xy - vec2(.15, -.77), vec2(.075, .036)), .035);
+  d = smin(d, box(p.xy - vec2(.15, -.94), vec2(.17 - .05 * bit, .04)), .035);
+  vec2 w = vec2(d + .05, abs(p.z) - .03);
+  return min(max(w.x, w.y), 0.) + length(max(w, 0.)) - .062;
 }
 vec2 two(vec3 p) { return vec2(key(ra * (p - pa), 0.), key(rb * (p - pb), 1.)); }
 float map(vec3 p) { vec2 d = two(p); return smin(d.x, d.y, .07); }
 vec3 normal(vec3 p) {
-  vec2 e = vec2(.0025, -.0025);
-  return normalize(e.xyy * map(p + e.xyy) + e.yyx * map(p + e.yyx) + e.yxy * map(p + e.yxy) + e.xxx * map(p + e.xxx));
+  vec3 n = vec3(0.);
+  for (int i = 0; i < 4; i++) { // a loop, so the driver builds the key once instead of four times
+    vec3 e = 2. * vec3(((i + 3) >> 1) & 1, (i >> 1) & 1, i & 1) - 1.;
+    n += e * map(p + e * .0025);
+  }
+  return normalize(n);
 }
 float lamp(vec2 p, vec2 c, vec2 b, float soft) { return 1. - smoothstep(-soft, soft, box(p - c, b)); }
-// a dark studio: one tall cool window, one warm lamp, a blue floor light
+// a dark studio: tall cool windows with black between them, so every bevel gets a crisp line of light
 vec3 room(vec3 d) {
-  vec3 c = mix(vec3(.015, .075, .095), vec3(.05, .19, .23), smoothstep(-.7, .9, d.y));
-  vec2 q = d.xy / (abs(d.z) + .55);
-  c += vec3(.86, .97, 1.) * 1.25 * lamp(q, vec2(-.72, .62), vec2(.13, .62), .07);
-  c += vec3(.86, .97, 1.) * .5 * lamp(q, vec2(-.36, .66), vec2(.05, .5), .05);
-  c += vec3(1., .66, .24) * 1.15 * lamp(q, vec2(.95, .1), vec2(.12, .5), .16);
-  c += vec3(.16, .52, 1.) * .95 * lamp(q, vec2(.1, -1.02), vec2(.75, .1), .2);
+  vec3 c = mix(vec3(.004, .012, .02), vec3(.03, .075, .11), smoothstep(-.6, 1., d.y));
+  vec2 q = d.xy / (abs(d.z) + .5);
+  c += vec3(.9, .97, 1.) * 2.6 * lamp(q, vec2(-.82, .55), vec2(.1, .8), .04) * (.35 + .65 * smoothstep(-.4, 1.2, q.y));
+  c += vec3(.9, .97, 1.) * .7 * lamp(q, vec2(-.5, .6), vec2(.02, .7), .02);
+  c += vec3(.75, .9, 1.) * 1.1 * lamp(q, vec2(.95, .35), vec2(.05, .7), .03);
+  c += vec3(1., .78, .46) * .8 * lamp(q, vec2(1.25, -.1), vec2(.08, .5), .1);
+  c += vec3(.3, .6, 1.) * .55 * lamp(q, vec2(.1, -1.15), vec2(.8, .06), .12);
   return c;
 }
 vec4 shade(vec2 frag) {
@@ -68,14 +76,15 @@ vec4 shade(vec2 frag) {
   }
   if (t > 8.6 || d > .02) return vec4(0.);
   vec3 p = ro + rd * t, n = normal(p);
-  float face = clamp(dot(-rd, n), 0., 1.), fres = .05 + .95 * pow(1. - face, 4.);
+  n = normalize(n + vec3(p.x * .14, p.y * .1, 0.) * smoothstep(.8, 1., abs(n.z))); // very slightly domed, so light slides across the faces
+  float face = clamp(dot(-rd, n), 0., 1.), fres = .06 + .94 * pow(1. - face, 4.5);
   vec3 mirror = room(reflect(rd, n));
   // through the glass
   vec3 dir = refract(rd, n, 1. / 1.46), q = p - n * .012;
   float len = 0., both = 0.;
-  for (int i = 0; i < 12; i++) { vec2 k = two(p + rd * (.012 + .027 * float(i))); both += smoothstep(.015, -.06, max(k.x, k.y)); }
+  for (int i = 0; i < 12; i++) { vec2 k = two(p + rd * (.008 + .016 * float(i))); both += smoothstep(.012, -.075, max(k.x, k.y)); }
   for (int i = 0; i < 26; i++) {
-    float s = max(-map(q), .006);
+    float s = max(-map(q), .005);
     len += s; q += dir * s;
     if (map(q) > -.001 && i > 1) break;
   }
@@ -86,24 +95,33 @@ vec4 shade(vec2 frag) {
     if (dot(o, o) < .1) o = reflect(dir, m);
     light[i] = room(o)[i];
   }
-  float rim = pow(1. - face, 2.2);
-  light *= exp(-len * vec3(1.3, .4, .2));
-  light += vec3(.2, .56, .7) * (.2 + .95 * rim) + vec3(.16, .4, .5) * smoothstep(-1., 1.1, p.y + p.x * .4) * .5;
-  vec3 hot = mix(vec3(1., .6, .13), vec3(1., .2, .17), alarm), deep = mix(vec3(.62, .22, .02), vec3(.42, .02, .05), alarm);
-  float glow = 1. - exp(-both * .5);
-  // lit from inside: deep where the glass is thick, bright where it turns away
-  vec3 lit = mix(deep, hot, clamp(.28 + rim * .9 + .5 * smoothstep(-.7, 1., n.y + n.x * .5), 0., 1.)) + light * hot * .9;
+  float rim = pow(1. - face, 2.);
+  light *= exp(-len * vec3(1.5, .55, .3));
+  light += mix(vec3(.13, .33, .46), vec3(.07, .22, .33), joined) * (.2 + .75 * smoothstep(-1.1, 1.3, p.y - p.x * .8)) + vec3(.4, .76, 1.) * rim * mix(1.3, .7, joined);
+  // where the two are one: polished gold, or ruby for a broken rule. Its light runs down into the clear glass
+  float glow = 1. - exp(-both * .7);
+  vec3 bounce = reflect(rd, n);
+  float shine = clamp(.5 + .5 * n.y - .42 * n.x, 0., 1.);
+  shine = .1 + .5 * shine * shine + .22 * smoothstep(-.15, .1, bounce.y) * smoothstep(.55, .2, bounce.y) + dot(mirror, vec3(.3)) * .75;
+  shine += pow(max(dot(n, normalize(vec3(-.42, .6, .68))), 0.), 40.) * .7;
+  vec3 t0 = mix(vec3(.1, .04, .008), vec3(.07, .0, .012), alarm), t1 = mix(vec3(.62, .33, .075), vec3(.5, .0, .04), alarm);
+  vec3 t2 = mix(vec3(1.25, .82, .33), vec3(1.15, .06, .13), alarm), t3 = mix(vec3(2.2, 1.9, 1.35), vec3(2., .9, .85), alarm);
+  vec3 lit = mix(mix(mix(t0, t1, smoothstep(0., .3, shine)), t2, smoothstep(.25, .68, shine)), t3, smoothstep(.66, 1.15, shine));
+  float down = max(.52 - max((ra * (p - pa)).y, (rb * (p - pb)).y), 0.);
+  float spill = joined * exp(-down * 2.9);
+  light = mix(light, light * vec3(1., .62, .34) + t2 * (.1 + .42 * rim), spill * .85);
   light = mix(light, lit, glow);
-  vec3 c = mix(light, mirror, fres) + mirror * .16;
-  float a = clamp(.42 + fres * .5 + glow * .5 + dot(light, vec3(.35)), 0., 1.);
+  vec3 pale = mix(vec3(1., .86, .58), vec3(1., .5, .46), alarm);
+  vec3 c = mix(light, mirror * mix(vec3(1.), pale, glow), fres) + mirror * mix(.34, .12, max(glow, joined));
+  c = 1. - exp(-c * 1.45);
+  float a = clamp(mix(.28, .5, joined) + fres * .5 + glow * .5 + dot(c, vec3(.3)), 0., 1.);
   a *= smoothstep(.02, .0, d);
   return vec4(c * a, a);
 }
 void main() {
   vec4 c = vec4(0.);
-  if (fine == 0) c = shade(gl_FragCoord.xy);
-  else for (int i = 0; i < 4; i++) c += shade(gl_FragCoord.xy + vec2(float(i & 1), float(i >> 1)) * .5 - .25) * .25;
-  color = c;
+  for (int i = 0; i < fine; i++) c += shade(gl_FragCoord.xy + (fine == 1 ? vec2(0.) : vec2(float(i & 1), float(i >> 1)) * .5 - .25));
+  color = c / float(fine);
 }`;
 
 type Mat = number[];
@@ -149,7 +167,7 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
   gl.enableVertexAttribArray(gl.getAttribLocation(program, "p"));
   gl.vertexAttribPointer(gl.getAttribLocation(program, "p"), 2, gl.FLOAT, false, 0, 0);
   const u = (n: string) => gl.getUniformLocation(program, n);
-  const at = u("at"), res = u("res"), size = u("size"), alarm = u("alarm"), fine = u("fine"), ra = u("ra"), rb = u("rb"), pa = u("pa"), pb = u("pb");
+  const at = u("at"), res = u("res"), size = u("size"), alarm = u("alarm"), fine = u("fine"), ra = u("ra"), rb = u("rb"), pa = u("pa"), pb = u("pb"), joined = u("joined");
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const now = { gap: 1.6, lean: 1.4, alarm: 0, x: 0, y: 0, tx: 0, ty: 0, size: 0 };
@@ -160,9 +178,9 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
     const w = innerWidth, h = innerHeight, tall = w <= 900; // the same width where the stylesheet puts the keys above the text
     const gone = Math.min(1, scrollY / (h * 0.8));
     // place the keys in pixels, beside the heading (above it on a phone), so they never sit under text
-    const room = Math.min(w, 1400), high = target.small ? (tall ? 128 : 330) : tall ? Math.min(300, h * 0.36) : Math.min(h * 0.76, w * 0.5);
+    const room = Math.min(w, 1400), high = target.small ? (tall ? 124 : 300) : tall ? Math.min(300, h * 0.36) : Math.min(h * 0.76, w * 0.5);
     const cx = target.small ? (w + room) / 2 - (tall ? 100 : 250) : tall ? w / 2 + 6 : w / 2 + room * 0.255;
-    const cy = target.small ? (tall ? 156 : 268) : tall ? 82 + high / 2 : h * 0.53;
+    const cy = target.small ? (tall ? 162 : 270) : tall ? 96 + high / 2 : h * 0.53;
     return {
       gap: target.scroll ? target.gap * (1 - gone) : target.gap,
       lean: (target.lean ?? 0) * (target.scroll ? 1 - gone : 1),
@@ -173,7 +191,7 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
   };
   const draw = (best: boolean) => {
     const w = innerWidth, h = innerHeight;
-    const dpr = best ? Math.min(2, Math.sqrt(2_600_000 / (w * h))) : Math.min(devicePixelRatio || 1, Math.sqrt(budget / (w * h)));
+    const dpr = best ? Math.min(2, Math.sqrt((tooSlow ? 1_000_000 : 2_600_000) / (w * h))) : Math.min(devicePixelRatio || 1, Math.sqrt(budget / (w * h)));
     const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     gl.viewport(0, 0, cw, ch);
@@ -182,12 +200,15 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
     gl.uniform2f(at, now.x, now.y);
     gl.uniform1f(size, now.size);
     gl.uniform1f(alarm, now.alarm);
-    gl.uniform1i(fine, best ? 1 : 0);
-    // laid over each other they share one tilt; apart, each leans its own way
-    gl.uniformMatrix3fv(ra, true, turn(0.12 + now.tx, 0.3 + now.ty - 0.12 * g - 0.12 * l, -0.4 - 0.3 * l));
-    gl.uniformMatrix3fv(rb, true, turn(0.12 + now.tx, 0.3 + now.ty + 0.12 * g + 0.18 * l, -0.4 + 0.85 * l));
-    gl.uniform3f(pa, -0.56 * g - 0.2 * l, 0.16 * g, 0.03 * g);
-    gl.uniform3f(pb, 0.56 * g + 0.2 * l, -0.16 * g, -0.03 * g);
+    gl.uniform1f(joined, Math.max(0, 1 - g * 2.5));
+    gl.uniform1i(fine, (best || target.small) && !tooSlow ? 4 : 1);
+    // both keys hang from the middle of their rings, so with no gap the rings are one ring however far the shafts lean apart
+    const hang = turn(0.12 + now.tx, 0.26 + now.ty, -0.4), a = turn(0.12 + now.tx, 0.26 + now.ty - 0.1 * l, -0.4 - 0.36 * l), b = turn(0.12 + now.tx, 0.26 + now.ty + 0.1 * l, -0.4 + 0.72 * l);
+    const from = (m: Mat, i: number) => 0.76 * (hang[3 + i] - m[3 + i]);
+    gl.uniformMatrix3fv(ra, true, a);
+    gl.uniformMatrix3fv(rb, true, b);
+    gl.uniform3f(pa, from(a, 0) - 0.52 * g, from(a, 1) + 0.14 * g, from(a, 2) + 0.03 * g);
+    gl.uniform3f(pb, from(b, 0) + 0.52 * g, from(b, 1) - 0.14 * g, from(b, 2) - 0.03 * g);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const tick = (time: number) => {
@@ -205,7 +226,7 @@ function begin(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
     }
     if (left < 0.002 || jump) {
       frame = 0;
-      if (tooSlow) draw(false); else draw(true);
+      draw(true); // one careful picture to rest on
       return;
     }
     const began = performance.now();

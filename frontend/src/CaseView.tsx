@@ -41,7 +41,7 @@ export function CaseView({ id }: { id: string }) {
   useEffect(() => pose(run.running ? { gap: Math.max(0.4, 1 - steps * 0.014), small: true }
     : !loaded?.verdict ? { gap: 1, small: true }
     : same === "FIRED" ? { gap: 0, alarm: 1, small: true }
-    : same === "UNKNOWN" ? { gap: 0.2, lean: 0.25, small: true }
+    : same === "UNKNOWN" ? { gap: 0, lean: 0.6, small: true }
     : { gap: 1, small: true }), [run.running, steps, loaded?.verdict, same]);
 
   const evidence = useMemo(() => {
