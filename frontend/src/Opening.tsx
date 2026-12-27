@@ -1,9 +1,7 @@
 import { useEffect, useRef } from "react";
 
-const SEEN = "twokeys-gold-opening-v1";
 export function showOpening() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-  try { return !sessionStorage.getItem(SEEN); } catch { return true; }
+  return !matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 function GoldKey({ id }: { id: string }) {
@@ -29,7 +27,6 @@ export function Opening({ finish }: { finish: () => void }) {
   const skip = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const done = () => {
-      try { sessionStorage.setItem(SEEN, "1"); } catch { /* Storage is optional. */ }
       finish();
     };
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -51,7 +48,6 @@ export function Opening({ finish }: { finish: () => void }) {
     };
   }, [finish]);
   const dismiss = () => {
-    try { sessionStorage.setItem(SEEN, "1"); } catch { /* Storage is optional. */ }
     finish();
   };
   return <div className="opening" role="dialog" aria-modal="true" aria-label="TwoKeys opening animation">

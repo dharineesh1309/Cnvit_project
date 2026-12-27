@@ -31,7 +31,7 @@ html { background-image: var(--grain), radial-gradient(ellipse at 85% 20%, #8b68
 .gold-footer button { border: 0; padding: 12px 0; background: transparent; color: var(--color-accent); cursor: pointer; font: inherit; }
 @keyframes gold-page { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
-/* The opening is finite and runs once per tab; Escape and Skip dismiss it. */
+/* The opening runs on each fresh page load; Escape and Skip dismiss it. */
 .opening { position: fixed; inset: 0; z-index: 1000; background: #050505; overflow: hidden; animation: opening-out 650ms ease 4150ms both; }
 .opening-scene { position: absolute; inset: 0; perspective: 1100px; background: radial-gradient(ellipse at 50% 52%, #5d451419, transparent 48%); }
 .opening-light { position: absolute; width: 1px; height: 65%; left: 50%; top: -15%; background: linear-gradient(transparent, #e6c58035, transparent); box-shadow: 0 0 80px 18px #cfac5b09; transform: rotate(18deg); }

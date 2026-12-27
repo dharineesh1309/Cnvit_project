@@ -1,6 +1,6 @@
 # Status: Giri (frontend/)
 
-**Obsidian gold redesign (in progress, Sanjay explicitly authorized frontend work):** `giri/obsidian-gold` adds a black and brushed-gold palette, warm metallic background keys, page entrance transitions, and a 4.8-second opening with two falling, rotating gold keys, light trails, particles and water-like rings. It plays once per tab, can be replayed from the footer, and supports Skip, Escape and reduced-motion preferences. The opening isolates keyboard focus; navigation returns focus to the new page. Visually checked at phone width and 1440px, with real local API data, replay, skip and navigation. No new dependencies. User approval is required before opening a PR.
+**Obsidian gold redesign (in progress, Sanjay explicitly authorized frontend work):** `giri/obsidian-gold` adds a black and brushed-gold palette, warm metallic background keys, page entrance transitions, and a 4.8-second opening with two falling, rotating gold keys, light trails, particles and water-like rings. It plays on every fresh page load, can be replayed from the footer, and supports Skip, Escape and reduced-motion preferences. The opening isolates keyboard focus; navigation returns focus to the new page. Visually checked at phone width and 1440px, with real local API data, replay, skip and navigation. No new dependencies. PR #37 is open.
 
 **Done:** (first version written by Dharineesh on `hotfix/first-screen` so we could deploy tonight; Giri owns it from here)
 
