@@ -11,6 +11,13 @@ from typing import AsyncIterator, Callable, Iterator
 
 from contract.models import Case, StepEvent
 
+MAX_ACTIVE = 16
+
+
+class RunCapacityError(Exception):
+    pass
+
+
 KEEP = 1000                                              # finished runs remembered for reconnecting
 
 
@@ -20,12 +27,23 @@ class Run:
         self.events: list[StepEvent] = events or []
         self.over = events is not None
 
-    def work(self, events: Iterator[StepEvent], on_done: Callable[[Case], None]) -> None:
+    def work(self, events: Iterator[StepEvent], on_done: Callable[[Case], None],
+             on_failed: Callable[[], None]) -> None:
         try:
             for e in events:
                 if e.type == "done":
                     on_done(e.case)                       # the case must be ready before the screen asks for it
                 self.events.append(e)
+            if not self.events or self.events[-1].type != "done":
+                raise RuntimeError("missing terminal event")
+        except Exception:
+            # Always terminate the stream and release the case for a retry.
+            on_failed()
+            seq = self.events[-1].seq if self.events else 0
+            source = self.events[-1].source if self.events else "recorded"
+            self.events.append(StepEvent(seq=seq + 1, type="error", source=source,
+                                         text="The investigation failed. Please try again."))
+            self.events.append(StepEvent(seq=seq + 2, type="done", source=source))
         finally:
             self.over = True
 
@@ -55,7 +73,8 @@ class Runs:
         self.lock = threading.Lock()
 
     def start(self, case_id: str, events: Callable[[], Iterator[StepEvent]], on_done: Callable[[Case], None],
-              again: Callable[[], bool] = lambda: False) -> Run:
+              again: Callable[[], bool] = lambda: False,
+              on_failed: Callable[[], None] = lambda: None) -> Run:
         """again(): may a finished run that had no AI be replaced by a new one now?"""
         with self.lock:
             old = self.by_case.get(case_id)
@@ -63,8 +82,10 @@ class Runs:
                 return old
             if old and not (old.events[-1].source == "recorded" and again()):
                 return self._remember(Run([e.model_copy(update={"source": "recorded"}) for e in old.events]))
+            if sum(not r.over for r in self.by_id.values()) >= MAX_ACTIVE:
+                raise RunCapacityError()
             run = self.by_case[case_id] = self._remember(Run())
-        threading.Thread(target=run.work, args=(events(), on_done), daemon=True).start()
+        threading.Thread(target=run.work, args=(events(), on_done, on_failed), daemon=True).start()
         return run
 
     def _remember(self, run: Run) -> Run:
