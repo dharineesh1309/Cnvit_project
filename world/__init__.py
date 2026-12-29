@@ -24,6 +24,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 MAX_SANDBOXES = 250
 _worlds: dict[str | None, "SqliteWorld"] = {}
 _open_lock = threading.RLock()
+_active: dict[Path, int] = {}
 
 
 def open_world(sandbox_id: str | None = None) -> "SqliteWorld":
@@ -50,10 +51,14 @@ def _open_world_locked(sandbox_id: str | None) -> "SqliteWorld":
                     seed(db)
     if created and sandbox_id is not None:
         sandboxes = sorted(DATA.glob("sandbox_*.sqlite"), key=lambda p: p.stat().st_mtime)
-        for old in sandboxes[:-MAX_SANDBOXES]:
-            if old != path:
-                old.unlink()
-                _worlds.pop(old.stem.removeprefix("sandbox_"), None)
+        excess = max(0, len(sandboxes) - MAX_SANDBOXES)
+        idle = [p for p in sandboxes if p != path and not _active.get(p)]
+        if len(idle) < excess:
+            path.unlink()
+            raise RuntimeError("All sandbox slots are busy")
+        for old in idle[:excess]:
+            old.unlink()
+            _worlds.pop(old.stem.removeprefix("sandbox_"), None)
     world = SqliteWorld(path, sandbox_id)
     _worlds[sandbox_id] = world
     if sum(key is not None for key in _worlds) > MAX_SANDBOXES:
@@ -70,13 +75,21 @@ class SqliteWorld:
 
     @contextmanager
     def _db(self):
-        db = sqlite3.connect(self.path, timeout=5)
+        with _open_lock:
+            if not self.path.exists():
+                raise RuntimeError("Sandbox has expired")
+            db = sqlite3.connect(self.path, timeout=5)
+            _active[self.path] = _active.get(self.path, 0) + 1
         db.row_factory = sqlite3.Row
         try:
             with db:
                 yield db
         finally:
             db.close()
+            with _open_lock:
+                _active[self.path] -= 1
+                if not _active[self.path]:
+                    del _active[self.path]
 
     def list_payments(self) -> list[Payment]:
         with self._db() as db:
@@ -109,7 +122,7 @@ class SqliteWorld:
                         raise ValueError
                     if name != "date":
                         args[name] = t.astimezone(IST).isoformat()
-                except ValueError:
+                except (ValueError, OverflowError):
                     return ToolResult(ok=False, tool=tool, error=f"{name} must be an ISO {'date' if name == 'date' else 'time with offset'}")
         if "start" in args and "end" in args and args["start"] > args["end"]:
             return ToolResult(ok=False, tool=tool, error="start must be no later than end")
@@ -142,15 +155,19 @@ class SqliteWorld:
             if "end" in args:
                 conditions.append("at<=?")
                 params.append(args["end"])
-        sql = "SELECT ref, system, summary, data FROM evidence WHERE " + " AND ".join(conditions) + " ORDER BY at DESC, ref LIMIT 20"
+        sql = "SELECT ref, system, summary, data FROM evidence WHERE " + " AND ".join(conditions) + " ORDER BY at DESC, ref LIMIT 21"
         with self._db() as db:
             rows = db.execute(sql, params).fetchall()
+        if len(rows) > 20:
+            return ToolResult(ok=False, tool=tool, error="Too many results; narrow the lookup by time or query")
         return ToolResult(ok=True, tool=tool, records=[EvidenceRecord(ref=r["ref"], system=r["system"],
                           summary=r["summary"], data=json.loads(r["data"])) for r in rows])
 
     def apply_action(self, kind: str, target: str, reason: str) -> ActionResult:
         if kind not in ("HOLD_PAYMENT", "LOCK_ACCOUNT", "SEND_ALERT"):
             return ActionResult(ok=False, kind="SEND_ALERT", target=target, detail="Unknown action")
+        if kind == "SEND_ALERT":
+            return self._send_alert(target, reason)
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             existed = db.execute("SELECT 1 FROM actions WHERE kind=? AND target=?", (kind, target)).fetchone()
@@ -169,25 +186,42 @@ class SqliteWorld:
                 data = json.loads(row[0])
                 data["active"] = False
                 db.execute("UPDATE evidence SET data=? WHERE tool='get_account' AND account_id=?", (json.dumps(data), target))
-            if kind == "SEND_ALERT":
-                url = os.environ.get("SLACK_WEBHOOK_URL")
-                if url:
-                    payload = json.dumps({"text": f"TwoKeys: case {target} needs review. {reason}"}).encode("utf-8")
-                    try:
-                        request = urllib.request.Request(url, data=payload,
-                                                         headers={"Content-Type": "application/json"}, method="POST")
-                        with urllib.request.urlopen(request, timeout=3) as response:
-                            if response.status >= 300:
-                                return ActionResult(ok=False, kind=kind, target=target,
-                                                    detail="Alert delivery failed; please retry")
-                    except Exception:
-                        return ActionResult(ok=False, kind=kind, target=target,
-                                            detail="Alert delivery failed; please retry")
-                db.execute("INSERT INTO alert_delivery VALUES (?,?)", (target, int(bool(url))))
             db.execute("INSERT OR IGNORE INTO actions VALUES (?,?)", (kind, target))
         return ActionResult(ok=True, kind=kind, target=target,
                             detail="Alert sent" if kind == "SEND_ALERT" and url else "Action recorded (simulated)",
                             simulated=not (kind == "SEND_ALERT" and bool(url)))
+
+    def _send_alert(self, target: str, reason: str) -> ActionResult:
+        # Reserve delivery in a short transaction. Network I/O must not hold the write lock.
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT sent FROM alert_delivery WHERE target=?", (target,)).fetchone()
+            if row:
+                if row[0] == -1:
+                    return ActionResult(ok=False, kind="SEND_ALERT", target=target,
+                                        detail="Alert delivery is in progress or needs review")
+                return ActionResult(ok=True, kind="SEND_ALERT", target=target,
+                                    detail="Already recorded", simulated=not bool(row[0]))
+            db.execute("INSERT INTO alert_delivery VALUES (?, -1)", (target,))
+        url = os.environ.get("SLACK_WEBHOOK_URL")
+        try:
+            if url:
+                payload = json.dumps({"text": f"TwoKeys: case {target} needs review. {reason}"}).encode("utf-8")
+                request = urllib.request.Request(url, data=payload,
+                                                 headers={"Content-Type": "application/json"}, method="POST")
+                with urllib.request.urlopen(request, timeout=3) as response:
+                    if response.status >= 300:
+                        raise OSError("delivery failed")
+        except Exception:
+            with self._db() as db:
+                db.execute("DELETE FROM alert_delivery WHERE target=? AND sent=-1", (target,))
+            return ActionResult(ok=False, kind="SEND_ALERT", target=target,
+                                detail="Alert delivery failed; please retry")
+        with self._db() as db:
+            db.execute("UPDATE alert_delivery SET sent=? WHERE target=?", (int(bool(url)), target))
+            db.execute("INSERT OR IGNORE INTO actions VALUES ('SEND_ALERT', ?)", (target,))
+        return ActionResult(ok=True, kind="SEND_ALERT", target=target,
+                            detail="Alert sent" if url else "Action recorded (simulated)", simulated=not bool(url))
 
     def sandbox_options(self) -> SandboxOptions:
         with self._db() as db:
@@ -249,7 +283,7 @@ class SqliteWorld:
             if step.kind == "CREATE_PAYMENT":
                 vendor = db.execute("SELECT vendor_name FROM payments WHERE vendor_id=? LIMIT 1",
                                     (step.vendor_id,)).fetchone()
-                if not vendor or not isinstance(step.amount, int) or step.amount <= 0:
+                if not vendor or not isinstance(step.amount, int) or step.amount <= 0 or step.amount > 2**63 - 1:
                     return StepResult(ok=False, detail="Choose a known vendor and a positive whole-rupee amount")
                 next_id = db.execute("SELECT MAX(CAST(substr(payment_id,3) AS INTEGER)) FROM payments").fetchone()[0] + 1
                 payment_id = f"P-{next_id:02d}"

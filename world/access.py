@@ -158,7 +158,7 @@ def scan(db: sqlite3.Connection) -> list[AccessRisk]:
                     if leave.data.get("start", "9999") <= at.date().isoformat() <= leave.data.get("end", "0001"):
                         entries = [r for r in doors_by_person_date[(device_owner, at.date())]
                                    if (entered := _when(r.data.get("at"))) and entered <= at]
-                        if entries:
+                        if entries and device_owner in employees:
                             suspicious.extend([session, device, leave, entries[0], employees[device_owner]])
             place = session.data.get("place")
             if place:

@@ -1,3 +1,12 @@
+# Security hardening (in progress, sanjay/sqlite-security-hardening)
+
+- Active SQLite connections now protect their sandbox files from eviction. Expired handles fail instead of recreating deleted databases.
+- Lookups report an error when results exceed the limit, so a partial result cannot be mistaken for complete evidence. Narrow the query or time range.
+- Reject amounts outside SQLite's signed 64-bit range and handle timestamp conversion overflow.
+- Alert delivery reserves a slot in a short transaction, performs network I/O without the write lock, and records the outcome. An interrupted pending delivery needs review to avoid duplicate sends.
+- Handle missing device-owner records in the access scan.
+- Regression tests are in world/tests/test_security_boundaries.py. Full suite: 181 passed, 1 dependency deprecation warning. Working-tree paths pass Sanjay lane validation.
+
 # Status: Sanjay (world/)
 
 **Done:** In progress: SQLite-backed first borrowed-login case with nine read-only lookups, private sandbox, create/approve steps and simulated actions. Seed expanded to 25 employees, 30 accounts, 25 devices, 12 suppliers, 60 payments and two weeks of activity. Borrowed login, leaver account and innocent shared desk have focused rule checks.
