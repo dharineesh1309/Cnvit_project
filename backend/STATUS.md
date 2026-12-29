@@ -1,11 +1,3 @@
-# Security hardening (in progress, dharineesh/security-hardening)
-
-- Reused the existing report-only header middleware and tests from the header branch.
-- Bound actual request bodies, preserved active rate counters under key floods, added global quotas and a cap on active investigation workers.
-- Failed workers now emit a terminal event and release the case for retry. Decision results are published after execution.
-- Remaining work: authenticated approver identity and session ownership need a product-approved identity flow and frontend integration. Model explanations and message interpretation still require semantic validation; references and exact quote matching alone cannot prove meaning.
-- Verification: 186 pytest tests passed, one dependency deprecation warning. Lane script passed on committed history; working-tree paths checked separately. CSP remains report-only pending live console review.
-
 # Status: Dharineesh (backend/)
 
 **Done:**
